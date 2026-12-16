@@ -8,8 +8,10 @@ jobs:
   build_apk:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout Code
+      - name: Checkout Repo
         uses: actions/checkout@v4
+        with:
+          path: repo_src
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -23,17 +25,23 @@ jobs:
           flutter-version: '3.24.0'
           channel: 'stable'
 
-      - name: Generate Android Platform Files if Missing
-        run: flutter create . --org com.bookmytrucks --project-name book_my_trucks
+      - name: Create Clean Project & Copy Code
+        run: |
+          flutter create bmt_app --org com.bookmytrucks --project-name book_my_trucks
+          cp repo_src/pubspec.yaml bmt_app/pubspec.yaml
+          rm -rf bmt_app/lib/*
+          cp -r repo_src/lib/* bmt_app/lib/
+          sed -i "s/org.jetbrains.kotlin.android\" version \"[0-9.]*\"/org.jetbrains.kotlin.android\" version \"1.9.24\"/g" bmt_app/android/settings.gradle bmt_app/android/settings.gradle.kts 2>/dev/null || true
+          sed -i "s/ext.kotlin_version = '[0-9.]*'/ext.kotlin_version = '1.9.24'/g" bmt_app/android/build.gradle 2>/dev/null || true
 
-      - name: Install Dependencies
-        run: flutter pub get
-
-      - name: Build Release APK
-        run: flutter build apk --release
+      - name: Get Packages & Build APK
+        working-directory: bmt_app
+        run: |
+          flutter pub get
+          flutter build apk --release
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: book-my-trucks-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: bmt_app/build/app/outputs/flutter-apk/app-release.apk
