@@ -41,10 +41,10 @@ jobs:
         working-directory: bmt_app
         run: |
           flutter pub get
-          flutter build apk --release --target-platform android-armeabi-v7a
+          flutter build apk --release --split-per-abi
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: book-my-trucks-apk
-          path: bmt_app/build/app/outputs/flutter-apk/app-release.apk
+          path: bmt_app/build/app/outputs/flutter-apk/*.apk
