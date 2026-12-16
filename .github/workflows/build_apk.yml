@@ -34,8 +34,7 @@ jobs:
           sed -i "s/org.jetbrains.kotlin.android\" version \"[0-9.]*\"/org.jetbrains.kotlin.android\" version \"1.9.24\"/g" bmt_app/android/settings.gradle bmt_app/android/settings.gradle.kts 2>/dev/null || true
           sed -i "s/ext.kotlin_version = '[0-9.]*'/ext.kotlin_version = '1.9.24'/g" bmt_app/android/build.gradle 2>/dev/null || true
           sed -i "s/minSdk = flutter.minSdkVersion/minSdk = 21/g" bmt_app/android/app/build.gradle bmt_app/android/app/build.gradle.kts 2>/dev/null || true
-          sed -i "s/compileSdk = flutter.compileSdkVersion/compileSdk = 33/g" bmt_app/android/app/build.gradle bmt_app/android/app/build.gradle.kts 2>/dev/null || true
-          sed -i "s/targetSdk = flutter.targetSdkVersion/targetSdk = 33/g" bmt_app/android/app/build.gradle bmt_app/android/app/build.gradle.kts 2>/dev/null || true
+          sed -i "s/compileSdk = flutter.compileSdkVersion/compileSdk = 34/g" bmt_app/android/app/build.gradle bmt_app/android/app/build.gradle.kts 2>/dev/null || true
 
       - name: Get Packages & Build APK
         working-directory: bmt_app
