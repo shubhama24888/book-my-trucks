@@ -1,11 +1,11 @@
-name: Build Book My Trucks APK
+name: Build 4 Separate Book My Trucks APKs
 on:
   push:
     branches: [ "main" ]
   workflow_dispatch:
 
 jobs:
-  build_apk:
+  build_all_4_apks:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Repo
@@ -25,25 +25,38 @@ jobs:
           flutter-version: '3.24.0'
           channel: 'stable'
 
-      - name: Create Clean Project & Copy Code
+      - name: Build 4 Separate APKs
         run: |
-          flutter create bmt_app --org com.bookmytrucks --project-name book_my_trucks
-          cp repo_src/pubspec.yaml bmt_app/pubspec.yaml
-          rm -rf bmt_app/lib/*
-          cp -r repo_src/lib/* bmt_app/lib/
-          sed -i "s/org.jetbrains.kotlin.android\" version \"[0-9.]*\"/org.jetbrains.kotlin.android\" version \"1.9.24\"/g" bmt_app/android/settings.gradle bmt_app/android/settings.gradle.kts 2>/dev/null || true
-          sed -i "s/ext.kotlin_version = '[0-9.]*'/ext.kotlin_version = '1.9.24'/g" bmt_app/android/build.gradle 2>/dev/null || true
-          sed -i "s/minSdk = flutter.minSdkVersion/minSdk = 21/g" bmt_app/android/app/build.gradle bmt_app/android/app/build.gradle.kts 2>/dev/null || true
-          sed -i "s/compileSdk = flutter.compileSdkVersion/compileSdk = 34/g" bmt_app/android/app/build.gradle bmt_app/android/app/build.gradle.kts 2>/dev/null || true
+          mkdir -p out_apks
+          for role in customer driver transporter admin; do
+            case $role in
+              customer) label="BMT Customer" ;;
+              driver) label="BMT Driver" ;;
+              transporter) label="BMT Transporter" ;;
+              admin) label="BMT Admin" ;;
+            esac
 
-      - name: Get Packages & Build Debug APK
-        working-directory: bmt_app
-        run: |
-          flutter pub get
-          flutter build apk --debug
+            flutter create app_$role --org com.bookmytrucks.$role --project-name bmt_$role
+            cp repo_src/pubspec.yaml app_$role/pubspec.yaml
+            rm -rf app_$role/lib/*
+            cp -r repo_src/lib/* app_$role/lib/
+            cp app_$role/lib/main_$role.dart app_$role/lib/main.dart
 
-      - name: Upload APK Artifact
+            sed -i "s/org.jetbrains.kotlin.android\" version \"[0-9.]*\"/org.jetbrains.kotlin.android\" version \"1.9.24\"/g" app_$role/android/settings.gradle app_$role/android/settings.gradle.kts 2>/dev/null || true
+            sed -i "s/ext.kotlin_version = '[0-9.]*'/ext.kotlin_version = '1.9.24'/g" app_$role/android/build.gradle 2>/dev/null || true
+            sed -i "s/minSdk = flutter.minSdkVersion/minSdk = 21/g" app_$role/android/app/build.gradle app_$role/android/app/build.gradle.kts 2>/dev/null || true
+            sed -i "s/compileSdk = flutter.compileSdkVersion/compileSdk = 34/g" app_$role/android/app/build.gradle app_$role/android/app/build.gradle.kts 2>/dev/null || true
+            sed -i "s/android:label=\"[^\"]*\"/android:label=\"$label\"/g" app_$role/android/app/src/main/AndroidManifest.xml
+
+            cd app_$role
+            flutter pub get
+            flutter build apk --debug
+            cp build/app/outputs/flutter-apk/app-debug.apk ../out_apks/BMT-$role.apk
+            cd ..
+          done
+
+      - name: Upload All 4 APKs
         uses: actions/upload-artifact@v4
         with:
-          name: book-my-trucks-debug-apk
-          path: bmt_app/build/app/outputs/flutter-apk/app-debug.apk
+          name: book-my-trucks-4-apps
+          path: out_apks/*.apk
