@@ -36,14 +36,14 @@ jobs:
           sed -i "s/minSdk = flutter.minSdkVersion/minSdk = 21/g" bmt_app/android/app/build.gradle bmt_app/android/app/build.gradle.kts 2>/dev/null || true
           sed -i "s/compileSdk = flutter.compileSdkVersion/compileSdk = 34/g" bmt_app/android/app/build.gradle bmt_app/android/app/build.gradle.kts 2>/dev/null || true
 
-      - name: Get Packages & Build APK
+      - name: Get Packages & Build Debug APK
         working-directory: bmt_app
         run: |
           flutter pub get
-          flutter build apk --release --split-per-abi
+          flutter build apk --debug
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: book-my-trucks-apk
-          path: bmt_app/build/app/outputs/flutter-apk/*.apk
+          name: book-my-trucks-debug-apk
+          path: bmt_app/build/app/outputs/flutter-apk/app-debug.apk
