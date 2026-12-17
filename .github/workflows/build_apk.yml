@@ -24,11 +24,12 @@ jobs:
           flutter-version: '3.24.0'
           channel: 'stable'
 
-      - name: Ensure Android v2 project exists
+      - name: Ensure Android v2 project exists and set Kotlin 1.9.24
         run: |
           if [ ! -d "android" ]; then
             flutter create . --platforms android --org com.bookmytrucks --project-name book_my_trucks
           fi
+          find android -maxdepth 3 \( -name "settings.gradle" -o -name "settings.gradle.kts" -o -name "build.gradle" -o -name "build.gradle.kts" \) -exec sed -i -E 's/1\.[78]\.[0-9]+(-[A-Za-z0-9._-]+)?/1.9.24/g' {} +
 
       - name: Decode Keystore and create key.properties
         env:
