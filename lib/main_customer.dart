@@ -1,12 +1,22 @@
 import 'package:flutter/material.dart';
 import 'core/bmt_theme.dart';
-import 'apps/customer_app.dart';
+import 'screens/customer_home_sketch_screen.dart';
 
 void main() {
-  runApp(MaterialApp(
-    title: 'Book my Trucks - Customer',
-    debugShowCheckedModeBanner: false,
-    theme: bmtTheme(),
-    home: const CustomerAppScreen(),
-  ));
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const BookMyTrucksCustomerApp());
+}
+
+class BookMyTrucksCustomerApp extends StatelessWidget {
+  const BookMyTrucksCustomerApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Book My Trucks - Customer',
+      debugShowCheckedModeBanner: false,
+      theme: bmtTheme(),
+      home: const CustomerHomeSketchScreen(),
+    );
+  }
 }
