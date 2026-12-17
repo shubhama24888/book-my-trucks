@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 
 class VehicleSpec {
   final int id;
@@ -274,7 +275,7 @@ class _CustomerHomeSketchScreenState extends State<CustomerHomeSketchScreen> {
       TextEditingController(text: '1500');
   final TextEditingController _businessController = TextEditingController();
 
-  GoogleMapController? _mapController;
+  final MapController _mapController = MapController();
   String _weightUnit = 'kg';
   int _selectedVehicleIndex = 0;
   String? _selectedBodyType;
@@ -361,9 +362,11 @@ class _CustomerHomeSketchScreenState extends State<CustomerHomeSketchScreen> {
       _approxKm = matchedAny ? totalKm.clamp(1.0, 5000.0) : 10.0;
     });
 
-    _mapController?.animateCamera(
-      CameraUpdate.newLatLngZoom(currentPoint, 8.5),
-    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _mapController.move(currentPoint, 8.0);
+      }
+    });
   }
 
   double _getWeightInKg() {
@@ -390,28 +393,28 @@ class _CustomerHomeSketchScreenState extends State<CustomerHomeSketchScreen> {
     return (fare / 10).round() * 10.0;
   }
 
-  Set<Marker> _buildMarkers() {
-    final markers = <Marker>{};
+  List<Marker> _buildMarkers() {
+    final markers = <Marker>[];
     final pickupLatLng = _resolvePlace(_pickupController.text) ?? _defaultCenter;
+
     markers.add(
       Marker(
-        markerId: const MarkerId('pickup'),
-        position: pickupLatLng,
-        infoWindow: InfoWindow(title: 'Pickup: ${_pickupController.text}'),
-        icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueGreen),
+        point: pickupLatLng,
+        width: 36,
+        height: 36,
+        child: const Icon(Icons.my_location, color: Colors.green, size: 30),
       ),
     );
 
-    for (var i = 0; i < _dropControllers.length; i++) {
-      final dropLatLng = _resolvePlace(_dropControllers[i].text);
+    for (final dropCtrl in _dropControllers) {
+      final dropLatLng = _resolvePlace(dropCtrl.text);
       if (dropLatLng != null) {
         markers.add(
           Marker(
-            markerId: MarkerId('drop_$i'),
-            position: dropLatLng,
-            infoWindow:
-                InfoWindow(title: 'Drop ${i + 1}: ${_dropControllers[i].text}'),
-            icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRed),
+            point: dropLatLng,
+            width: 36,
+            height: 36,
+            child: const Icon(Icons.location_on, color: Colors.red, size: 32),
           ),
         );
       }
@@ -419,7 +422,7 @@ class _CustomerHomeSketchScreenState extends State<CustomerHomeSketchScreen> {
     return markers;
   }
 
-  Set<Polyline> _buildPolylines() {
+  List<LatLng> _buildRoutePoints() {
     final points = <LatLng>[];
     final pickupLatLng = _resolvePlace(_pickupController.text) ?? _defaultCenter;
     points.add(pickupLatLng);
@@ -430,16 +433,7 @@ class _CustomerHomeSketchScreenState extends State<CustomerHomeSketchScreen> {
         points.add(p);
       }
     }
-
-    if (points.length < 2) return {};
-    return {
-      Polyline(
-        polylineId: const PolylineId('route_line'),
-        points: points,
-        color: accentColor,
-        width: 4,
-      ),
-    };
+    return points;
   }
 
   @override
@@ -450,7 +444,7 @@ class _CustomerHomeSketchScreenState extends State<CustomerHomeSketchScreen> {
     }
     _weightController.dispose();
     _businessController.dispose();
-    _mapController?.dispose();
+    _mapController.dispose();
     super.dispose();
   }
 
@@ -557,25 +551,37 @@ class _CustomerHomeSketchScreenState extends State<CustomerHomeSketchScreen> {
     final ton = kg / 1000;
     final estFare = _calculateEstimatedFare();
     final initialPin = _resolvePlace(_pickupController.text) ?? _defaultCenter;
+    final routePoints = _buildRoutePoints();
 
     return Scaffold(
       body: Stack(
         children: [
           Positioned.fill(
-            child: GoogleMap(
-              initialCameraPosition: CameraPosition(
-                target: initialPin,
-                zoom: 8.5,
+            child: FlutterMap(
+              mapController: _mapController,
+              options: MapOptions(
+                initialCenter: initialPin,
+                initialZoom: 8.0,
               ),
-              myLocationEnabled: true,
-              myLocationButtonEnabled: false,
-              zoomControlsEnabled: false,
-              mapToolbarEnabled: false,
-              markers: _buildMarkers(),
-              polylines: _buildPolylines(),
-              onMapCreated: (controller) {
-                _mapController = controller;
-              },
+              children: [
+                TileLayer(
+                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                  userAgentPackageName: 'com.bookmytrucks.app',
+                ),
+                if (routePoints.length >= 2)
+                  PolylineLayer(
+                    polylines: [
+                      Polyline(
+                        points: routePoints,
+                        color: accentColor,
+                        strokeWidth: 4,
+                      ),
+                    ],
+                  ),
+                MarkerLayer(
+                  markers: _buildMarkers(),
+                ),
+              ],
             ),
           ),
           SafeArea(
