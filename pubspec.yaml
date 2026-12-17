@@ -8,10 +8,11 @@ environment:
 
 dependencies:
   flutter:
-  
-  sdk: flutter
-  google_maps_flutter: ^2.9.0
+    sdk: flutter
+  flutter_map: ^8.4.0
+  latlong2: ^0.9.1
   url_launcher: ^6.3.1
+
 
 dev_dependencies:
   flutter_test:
