@@ -1,62 +1,73 @@
-name: Build 4 Separate Book My Trucks APKs
+name: Build BMT Release APKs
+
 on:
-  push:
-    branches: [ "main" ]
   workflow_dispatch:
+  push:
+    branches: [ main ]
 
 jobs:
-  build_all_4_apks:
+  build-release-apks:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout Repo
+      - name: Checkout code
         uses: actions/checkout@v4
-        with:
-          path: repo_src
 
-      - name: Setup Java
+      - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Setup Flutter
+      - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.24.0'
           channel: 'stable'
 
-      - name: Build 4 Separate APKs
+      - name: Decode Keystore and create key.properties
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
-          mkdir -p out_apks
-          for role in customer driver transporter admin; do
-            case $role in
-              customer) label="BMT Customer" ;;
-              driver) label="BMT Driver" ;;
-              transporter) label="BMT Transporter" ;;
-              admin) label="BMT Admin" ;;
-            esac
+          echo "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > android/app/bmt-release-key.jks
+          cat <<EOF > android/key.properties
+          storePassword=$STORE_PASSWORD
+          keyPassword=$KEY_PASSWORD
+          keyAlias=$KEY_ALIAS
+          storeFile=bmt-release-key.jks
+          EOF
 
-            flutter create app_$role --org com.bookmytrucks.$role --project-name bmt_$role
-            cp repo_src/pubspec.yaml app_$role/pubspec.yaml
-            rm -rf app_$role/lib/*
-            cp -r repo_src/lib/* app_$role/lib/
-            cp app_$role/lib/main_$role.dart app_$role/lib/main.dart
+      - name: Install dependencies
+        run: flutter pub get
 
-            sed -i "s/org.jetbrains.kotlin.android\" version \"[0-9.]*\"/org.jetbrains.kotlin.android\" version \"1.9.24\"/g" app_$role/android/settings.gradle app_$role/android/settings.gradle.kts 2>/dev/null || true
-            sed -i "s/ext.kotlin_version = '[0-9.]*'/ext.kotlin_version = '1.9.24'/g" app_$role/android/build.gradle 2>/dev/null || true
-            sed -i "s/minSdk = flutter.minSdkVersion/minSdk = 21/g" app_$role/android/app/build.gradle app_$role/android/app/build.gradle.kts 2>/dev/null || true
-            sed -i "s/compileSdk = flutter.compileSdkVersion/compileSdk = 34/g" app_$role/android/app/build.gradle app_$role/android/app/build.gradle.kts 2>/dev/null || true
-            sed -i "s/android:label=\"[^\"]*\"/android:label=\"$label\"/g" app_$role/android/app/src/main/AndroidManifest.xml
+      - name: Build Customer Release APK
+        run: |
+          flutter build apk --release --target lib/main_customer.dart
+          cp build/app/outputs/flutter-apk/app-release.apk BMT-customer-release.apk
 
-            cd app_$role
-            flutter pub get
-            flutter build apk --debug
-            cp build/app/outputs/flutter-apk/app-debug.apk ../out_apks/BMT-$role.apk
-            cd ..
-          done
+      - name: Build Driver Release APK
+        run: |
+          flutter build apk --release --target lib/main_driver.dart
+          cp build/app/outputs/flutter-apk/app-release.apk BMT-driver-release.apk
 
-      - name: Upload All 4 APKs
+      - name: Build Transporter Release APK
+        run: |
+          flutter build apk --release --target lib/main_transporter.dart
+          cp build/app/outputs/flutter-apk/app-release.apk BMT-transporter-release.apk
+
+      - name: Build Admin Release APK
+        run: |
+          flutter build apk --release --target lib/main_admin.dart
+          cp build/app/outputs/flutter-apk/app-release.apk BMT-admin-release.apk
+
+      - name: Upload Release APKs
         uses: actions/upload-artifact@v4
         with:
-          name: book-my-trucks-4-apps
-          path: out_apks/*.apk
+          name: BMT-Release-APKs
+          path: |
+            BMT-customer-release.apk
+            BMT-driver-release.apk
+            BMT-transporter-release.apk
+            BMT-admin-release.apk
