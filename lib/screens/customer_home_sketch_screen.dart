@@ -1,4 +1,6 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 class VehicleSpec {
   final int id;
@@ -6,6 +8,8 @@ class VehicleSpec {
   final bool isHeavy;
   final List<String> bodyTypes;
   final List<String> subOptions;
+  final double baseFare;
+  final double perKmRate;
 
   const VehicleSpec({
     required this.id,
@@ -13,6 +17,8 @@ class VehicleSpec {
     required this.isHeavy,
     required this.bodyTypes,
     this.subOptions = const [],
+    required this.baseFare,
+    required this.perKmRate,
   });
 }
 
@@ -23,108 +29,144 @@ class BookMyTrucksCatalog {
       name: 'APE (3 Wheeler)',
       isHeavy: false,
       bodyTypes: ['Half Body', 'Full Body', 'Close Body'],
+      baseFare: 350,
+      perKmRate: 14,
     ),
     VehicleSpec(
       id: 2,
       name: 'ACE / Tempo (4 Wheeler)',
       isHeavy: false,
       bodyTypes: ['Half Body', 'Full Body', 'Close Body'],
+      baseFare: 500,
+      perKmRate: 18,
     ),
     VehicleSpec(
       id: 3,
       name: 'Pick up',
       isHeavy: false,
       bodyTypes: ['Full Body', 'Close Body'],
+      baseFare: 650,
+      perKmRate: 22,
     ),
     VehicleSpec(
       id: 4,
       name: 'TATA 407',
       isHeavy: false,
       bodyTypes: ['Full Body', 'Close Body'],
+      baseFare: 1100,
+      perKmRate: 30,
     ),
     VehicleSpec(
       id: 5,
       name: 'Eicher / Canter (14 feet)',
       isHeavy: true,
       bodyTypes: ['Full Body', 'Open Body', 'Close Body'],
+      baseFare: 1800,
+      perKmRate: 42,
     ),
     VehicleSpec(
       id: 6,
       name: 'Eicher / Canter (17 feet)',
       isHeavy: true,
       bodyTypes: ['Open Body', 'Close Body'],
+      baseFare: 2200,
+      perKmRate: 48,
     ),
     VehicleSpec(
       id: 7,
       name: 'Eicher / Canter (19 feet)',
       isHeavy: true,
       bodyTypes: ['Open Body', 'Close Body'],
+      baseFare: 2600,
+      perKmRate: 54,
     ),
     VehicleSpec(
       id: 8,
       name: 'Truck (6 Wheel)',
       isHeavy: true,
       bodyTypes: ['Half Body', 'Full Body'],
+      baseFare: 3200,
+      perKmRate: 62,
     ),
     VehicleSpec(
       id: 9,
       name: 'Truck (10 Wheel)',
       isHeavy: true,
       bodyTypes: ['Half Body', 'Full Body'],
+      baseFare: 4500,
+      perKmRate: 78,
     ),
     VehicleSpec(
       id: 10,
       name: 'Truck (12 Wheel)',
       isHeavy: true,
       bodyTypes: ['Half Body', 'Full Body'],
+      baseFare: 5500,
+      perKmRate: 92,
     ),
     VehicleSpec(
       id: 11,
       name: 'Truck (14 Wheel)',
       isHeavy: true,
       bodyTypes: ['Half Body', 'Full Body'],
+      baseFare: 6500,
+      perKmRate: 105,
     ),
     VehicleSpec(
       id: 12,
       name: 'Truck (16 Wheel)',
       isHeavy: true,
       bodyTypes: ['Half Body', 'Full Body'],
+      baseFare: 7500,
+      perKmRate: 118,
     ),
     VehicleSpec(
       id: 13,
       name: 'Trailer (14 Wheel)',
       isHeavy: true,
       bodyTypes: ['Flat Bed', 'Open Body'],
+      baseFare: 8000,
+      perKmRate: 125,
     ),
     VehicleSpec(
       id: 14,
       name: 'Trailer (18 Wheel)',
       isHeavy: true,
       bodyTypes: ['Flat Bed', 'Open Body'],
+      baseFare: 9500,
+      perKmRate: 145,
     ),
     VehicleSpec(
       id: 15,
       name: 'Trailer (22 Wheel)',
       isHeavy: true,
       bodyTypes: ['Flat Bed', 'Open Body'],
+      baseFare: 11500,
+      perKmRate: 170,
     ),
     VehicleSpec(
       id: 16,
       name: 'Container (20 Feet)',
       isHeavy: true,
       bodyTypes: ['Container'],
+      baseFare: 7000,
+      perKmRate: 110,
     ),
     VehicleSpec(
       id: 17,
       name: 'Container (32 Feet)',
       isHeavy: true,
       bodyTypes: ['Container'],
+      baseFare: 10500,
+      perKmRate: 155,
     ),
     VehicleSpec(
       id: 18,
       name: 'Container (40 Feet)',
       isHeavy: true,
       bodyTypes: ['Container'],
+      baseFare: 13000,
+      perKmRate: 185,
     ),
     VehicleSpec(
       id: 19,
@@ -132,24 +174,32 @@ class BookMyTrucksCatalog {
       isHeavy: true,
       bodyTypes: ['Dumper'],
       subOptions: ['6 Wheel', '10 Wheel', '12 Wheel', '14 Wheel'],
+      baseFare: 3500,
+      perKmRate: 68,
     ),
     VehicleSpec(
       id: 20,
       name: 'Refrigerated / A.C. Containers',
       isHeavy: true,
       bodyTypes: ['Close Body'],
+      baseFare: 8500,
+      perKmRate: 135,
     ),
     VehicleSpec(
       id: 21,
       name: 'Low Bed Trailer',
       isHeavy: true,
       bodyTypes: ['Low Bed'],
+      baseFare: 11000,
+      perKmRate: 165,
     ),
     VehicleSpec(
       id: 22,
       name: 'Semi Low Bed Trailer',
       isHeavy: true,
       bodyTypes: ['Semi Low Bed'],
+      baseFare: 10000,
+      perKmRate: 150,
     ),
   ];
 
@@ -191,6 +241,19 @@ class BookMyTrucksCatalog {
     'Solar Products',
     'Stones / Tiles',
   ];
+
+  static const Map<String, LatLng> knownPlaces = {
+    'neem ka thana': LatLng(27.7376, 75.7867),
+    'nim ka thana': LatLng(27.7376, 75.7867),
+    'jaipur': LatLng(26.9124, 75.7873),
+    'sikar': LatLng(27.6094, 75.1398),
+    'kotputli': LatLng(27.7024, 76.1976),
+    'delhi': LatLng(28.6139, 77.2090),
+    'ajmer': LatLng(26.4499, 74.6399),
+    'alwar': LatLng(27.5530, 76.6346),
+    'jodhpur': LatLng(26.2389, 73.0243),
+    'udaipur': LatLng(24.5854, 73.7125),
+  };
 }
 
 class CustomerHomeSketchScreen extends StatefulWidget {
@@ -203,15 +266,16 @@ class CustomerHomeSketchScreen extends StatefulWidget {
 
 class _CustomerHomeSketchScreenState extends State<CustomerHomeSketchScreen> {
   final TextEditingController _pickupController =
-      TextEditingController(text: 'Current Pickup Location');
+      TextEditingController(text: 'neem ka thana');
   final List<TextEditingController> _dropControllers = [
-    TextEditingController(),
+    TextEditingController(text: 'Jaipur'),
   ];
   final TextEditingController _weightController =
       TextEditingController(text: '1500');
   final TextEditingController _businessController = TextEditingController();
 
-  String _weightUnit = 'kg'; // 'kg', 'Quintal', 'Ton'
+  GoogleMapController? _mapController;
+  String _weightUnit = 'kg';
   int _selectedVehicleIndex = 0;
   String? _selectedBodyType;
   String? _selectedSubOption;
@@ -219,14 +283,16 @@ class _CustomerHomeSketchScreenState extends State<CustomerHomeSketchScreen> {
   String? _lastUsedMaterial;
   DateTime? _scheduledDate;
   TimeOfDay? _scheduledTime;
-  double _approxKm = 24.5;
+  double _approxKm = 115.0;
 
   static const Color accentColor = Color(0xFF1565C0);
+  static const LatLng _defaultCenter = LatLng(27.7376, 75.7867);
 
   @override
   void initState() {
     super.initState();
     _syncVehicleSelection(0);
+    _recalculateKm();
   }
 
   void _syncVehicleSelection(int index) {
@@ -244,15 +310,60 @@ class _CustomerHomeSketchScreenState extends State<CustomerHomeSketchScreen> {
     });
   }
 
-  @override
-  void dispose() {
-    _pickupController.dispose();
-    for (final c in _dropControllers) {
-      c.dispose();
+  LatLng? _resolvePlace(String input) {
+    final key = input.trim().toLowerCase();
+    if (key.isEmpty) return null;
+    if (BookMyTrucksCatalog.knownPlaces.containsKey(key)) {
+      return BookMyTrucksCatalog.knownPlaces[key];
     }
-    _weightController.dispose();
-    _businessController.dispose();
-    super.dispose();
+    for (final entry in BookMyTrucksCatalog.knownPlaces.entries) {
+      if (key.contains(entry.key) || entry.key.contains(key)) {
+        return entry.value;
+      }
+    }
+    return null;
+  }
+
+  double _haversineKm(LatLng a, LatLng b) {
+    const earthRadiusKm = 6371.0;
+    final dLat = _degToRad(b.latitude - a.latitude);
+    final dLng = _degToRad(b.longitude - a.longitude);
+    final lat1 = _degToRad(a.latitude);
+    final lat2 = _degToRad(b.latitude);
+
+    final h = sin(dLat / 2) * sin(dLat / 2) +
+        sin(dLng / 2) * sin(dLng / 2) * cos(lat1) * cos(lat2);
+    final c = 2 * atan2(sqrt(h), sqrt(1 - h));
+    return earthRadiusKm * c * 1.25;
+  }
+
+  double _degToRad(double deg) => deg * (pi / 180.0);
+
+  void _recalculateKm() {
+    LatLng currentPoint =
+        _resolvePlace(_pickupController.text) ?? _defaultCenter;
+    double totalKm = 0.0;
+    bool matchedAny = false;
+
+    for (final dropCtrl in _dropControllers) {
+      final dropPoint = _resolvePlace(dropCtrl.text);
+      if (dropPoint != null) {
+        totalKm += _haversineKm(currentPoint, dropPoint);
+        currentPoint = dropPoint;
+        matchedAny = true;
+      } else if (dropCtrl.text.trim().isNotEmpty) {
+        totalKm += 15.0;
+        matchedAny = true;
+      }
+    }
+
+    setState(() {
+      _approxKm = matchedAny ? totalKm.clamp(1.0, 5000.0) : 10.0;
+    });
+
+    _mapController?.animateCamera(
+      CameraUpdate.newLatLngZoom(currentPoint, 8.5),
+    );
   }
 
   double _getWeightInKg() {
@@ -267,11 +378,87 @@ class _CustomerHomeSketchScreenState extends State<CustomerHomeSketchScreen> {
     }
   }
 
+  double _calculateEstimatedFare() {
+    final vehicle = BookMyTrucksCatalog.vehicles[_selectedVehicleIndex];
+    final weightTons = _getWeightInKg() / 1000.0;
+    final extraStops = max(0, _dropControllers.length - 1);
+
+    double fare = vehicle.baseFare + (_approxKm * vehicle.perKmRate);
+    fare += weightTons * (vehicle.isHeavy ? 180.0 : 80.0);
+    fare += extraStops * (vehicle.isHeavy ? 500.0 : 200.0);
+
+    return (fare / 10).round() * 10.0;
+  }
+
+  Set<Marker> _buildMarkers() {
+    final markers = <Marker>{};
+    final pickupLatLng = _resolvePlace(_pickupController.text) ?? _defaultCenter;
+    markers.add(
+      Marker(
+        markerId: const MarkerId('pickup'),
+        position: pickupLatLng,
+        infoWindow: InfoWindow(title: 'Pickup: ${_pickupController.text}'),
+        icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueGreen),
+      ),
+    );
+
+    for (var i = 0; i < _dropControllers.length; i++) {
+      final dropLatLng = _resolvePlace(_dropControllers[i].text);
+      if (dropLatLng != null) {
+        markers.add(
+          Marker(
+            markerId: MarkerId('drop_$i'),
+            position: dropLatLng,
+            infoWindow:
+                InfoWindow(title: 'Drop ${i + 1}: ${_dropControllers[i].text}'),
+            icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRed),
+          ),
+        );
+      }
+    }
+    return markers;
+  }
+
+  Set<Polyline> _buildPolylines() {
+    final points = <LatLng>[];
+    final pickupLatLng = _resolvePlace(_pickupController.text) ?? _defaultCenter;
+    points.add(pickupLatLng);
+
+    for (final dropCtrl in _dropControllers) {
+      final p = _resolvePlace(dropCtrl.text);
+      if (p != null) {
+        points.add(p);
+      }
+    }
+
+    if (points.length < 2) return {};
+    return {
+      Polyline(
+        polylineId: const PolylineId('route_line'),
+        points: points,
+        color: accentColor,
+        width: 4,
+      ),
+    };
+  }
+
+  @override
+  void dispose() {
+    _pickupController.dispose();
+    for (final c in _dropControllers) {
+      c.dispose();
+    }
+    _weightController.dispose();
+    _businessController.dispose();
+    _mapController?.dispose();
+    super.dispose();
+  }
+
   void _addDropPoint() {
     setState(() {
       _dropControllers.add(TextEditingController());
-      _approxKm += 8.0;
     });
+    _recalculateKm();
   }
 
   void _removeDropPoint(int index) {
@@ -279,8 +466,8 @@ class _CustomerHomeSketchScreenState extends State<CustomerHomeSketchScreen> {
     setState(() {
       _dropControllers[index].dispose();
       _dropControllers.removeAt(index);
-      _approxKm = (_approxKm - 8.0).clamp(1.0, 9999.0);
     });
+    _recalculateKm();
   }
 
   void _openVoiceTyping(
@@ -340,6 +527,7 @@ class _CustomerHomeSketchScreenState extends State<CustomerHomeSketchScreen> {
 
   void _finalizeBooking(String modeLabel) {
     final vehicle = BookMyTrucksCatalog.vehicles[_selectedVehicleIndex];
+    final estFare = _calculateEstimatedFare().toStringAsFixed(0);
 
     if (vehicle.isHeavy && _selectedMaterial != null) {
       setState(() {
@@ -355,7 +543,7 @@ class _CustomerHomeSketchScreenState extends State<CustomerHomeSketchScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          '$modeLabel: ${vehicle.name}$subInfo | ${_selectedBodyType ?? "-"} | ${_weightController.text} $_weightUnit$matInfo',
+          '$modeLabel: ${vehicle.name}$subInfo | Est. Fare: ₹$estFare | ~${_approxKm.toStringAsFixed(1)} KM | ${_weightController.text} $_weightUnit$matInfo',
         ),
       ),
     );
@@ -367,33 +555,29 @@ class _CustomerHomeSketchScreenState extends State<CustomerHomeSketchScreen> {
     final kg = _getWeightInKg();
     final quintal = kg / 100;
     final ton = kg / 1000;
+    final estFare = _calculateEstimatedFare();
+    final initialPin = _resolvePlace(_pickupController.text) ?? _defaultCenter;
 
     return Scaffold(
       body: Stack(
         children: [
-          // 1. Full Screen Map Background
           Positioned.fill(
-            child: Container(
-              color: const Color(0xFFE8EEF5),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: const [
-                  Icon(Icons.map, size: 54, color: accentColor),
-                  SizedBox(height: 8),
-                  Text(
-                    'Full Screen Live Map',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.black54,
-                    ),
-                  ),
-                ],
+            child: GoogleMap(
+              initialCameraPosition: CameraPosition(
+                target: initialPin,
+                zoom: 8.5,
               ),
+              myLocationEnabled: true,
+              myLocationButtonEnabled: false,
+              zoomControlsEnabled: false,
+              mapToolbarEnabled: false,
+              markers: _buildMarkers(),
+              polylines: _buildPolylines(),
+              onMapCreated: (controller) {
+                _mapController = controller;
+              },
             ),
           ),
-
-          // 2. Top Floating Menu + Pickup / Drop / Multi-point + Approx KM
           SafeArea(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
@@ -443,6 +627,7 @@ class _CustomerHomeSketchScreenState extends State<CustomerHomeSketchScreen> {
                               Expanded(
                                 child: TextField(
                                   controller: _pickupController,
+                                  onChanged: (_) => _recalculateKm(),
                                   decoration: const InputDecoration(
                                     isDense: true,
                                     border: InputBorder.none,
@@ -472,6 +657,7 @@ class _CustomerHomeSketchScreenState extends State<CustomerHomeSketchScreen> {
                                 Expanded(
                                   child: TextField(
                                     controller: _dropControllers[i],
+                                    onChanged: (_) => _recalculateKm(),
                                     decoration: InputDecoration(
                                       isDense: true,
                                       border: InputBorder.none,
@@ -534,8 +720,6 @@ class _CustomerHomeSketchScreenState extends State<CustomerHomeSketchScreen> {
               ),
             ),
           ),
-
-          // 3. Bottom Sheet
           Align(
             alignment: Alignment.bottomCenter,
             child: Container(
@@ -630,10 +814,7 @@ class _CustomerHomeSketchScreenState extends State<CustomerHomeSketchScreen> {
                         },
                       ),
                     ),
-
                     const SizedBox(height: 12),
-
-                    // Body Type options for selected vehicle
                     const Text(
                       'Select Body Type',
                       style:
@@ -661,8 +842,6 @@ class _CustomerHomeSketchScreenState extends State<CustomerHomeSketchScreen> {
                         );
                       }).toList(),
                     ),
-
-                    // Sub-options (e.g., Dumper 6/10/12/14 wheel)
                     if (vehicle.subOptions.isNotEmpty) ...[
                       const SizedBox(height: 8),
                       const Text(
@@ -692,10 +871,7 @@ class _CustomerHomeSketchScreenState extends State<CustomerHomeSketchScreen> {
                         }).toList(),
                       ),
                     ],
-
                     const SizedBox(height: 10),
-
-                    // Goods Weight / Load
                     const Text(
                       'Goods Weight / Load',
                       style:
@@ -744,10 +920,7 @@ class _CustomerHomeSketchScreenState extends State<CustomerHomeSketchScreen> {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-
                     const SizedBox(height: 10),
-
-                    // Heavy vs Light rule
                     if (vehicle.isHeavy) ...[
                       Container(
                         padding: const EdgeInsets.all(10),
@@ -823,8 +996,50 @@ class _CustomerHomeSketchScreenState extends State<CustomerHomeSketchScreen> {
                         ),
                       ),
                     ],
-
-                    // Book Later & Book Now
+                    Container(
+                      width: double.infinity,
+                      margin: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEFF6FF),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: accentColor.withOpacity(0.35)),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Estimated Fare',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.black87,
+                                ),
+                              ),
+                              Text(
+                                'Approx. distance & load based',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  color: Colors.black54,
+                                ),
+                              ),
+                            ],
+                          ),
+                          Text(
+                            '₹${estFare.toStringAsFixed(0)}',
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                              color: accentColor,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                     Row(
                       children: [
                         Expanded(
