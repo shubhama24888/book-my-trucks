@@ -60,28 +60,39 @@ jobs:
           set -e
           mkdir -p android/app release_apks
           if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > android/app/bmt-release-key.jks
-            printf "storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=bmt-release-key.jks\n" "$KEYSTORE_PASSWORD" "$KEY_PASSWORD" "$KEY_ALIAS" > android/key.properties
+            echo "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > android/app/bmt-release-key.jks || true
+            if [ -s "android/app/bmt-release-key.jks" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ]; then
+              printf "storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=bmt-release-key.jks\n" "$KEYSTORE_PASSWORD" "$KEY_PASSWORD" "$KEY_ALIAS" > android/key.properties
+            else
+              rm -f android/app/bmt-release-key.jks
+            fi
           fi
 
       - name: Set app ID, name, and minSdk 23
+        env:
+          APP_ID: ${{ matrix.role.app_id }}
+          APP_LABEL: ${{ matrix.role.app_label }}
         run: |
-          set -e
-          for f in android/app/build.gradle android/app/build.gradle.kts; do
-            if [ -f "$f" ]; then
-              sed -i "s/applicationId \"[^\"]*\"/applicationId \"${{ matrix.role.app_id }}\"/g" "$f"
-              sed -i "s/applicationId = \"[^\"]*\"/applicationId = \"${{ matrix.role.app_id }}\"/g" "$f"
-              sed -i "s/minSdkVersion flutter.minSdkVersion/minSdkVersion 23/g" "$f"
-              sed -i "s/minSdk = flutter.minSdkVersion/minSdk = 23/g" "$f"
-            fi
-          done
-          if [ -f "android/app/src/main/AndroidManifest.xml" ]; then
-            sed -i "s/android:label=\"[^\"]*\"/android:label=\"${{ matrix.role.app_label }}\"/g" android/app/src/main/AndroidManifest.xml
-          fi
+          python3 - <<'PY'
+          import os, pathlib, re
+          app_id = os.environ["APP_ID"]
+          app_label = os.environ["APP_LABEL"]
+          for name in ["android/app/build.gradle", "android/app/build.gradle.kts"]:
+              p = pathlib.Path(name)
+              if p.exists():
+                  s = p.read_text(encoding="utf-8", errors="ignore")
+                  s = re.sub(r'applicationId\s*=?\s*["\'][^"\']+["\']', f'applicationId = "{app_id}"', s)
+                  s = re.sub(r'minSdk(Version)?\s*=?\s*(?:flutter\.minSdkVersion|\d+)', 'minSdk = 23', s)
+                  p.write_text(s, encoding="utf-8")
+          m = pathlib.Path("android/app/src/main/AndroidManifest.xml")
+          if m.exists():
+              s = m.read_text(encoding="utf-8", errors="ignore")
+              s = re.sub(r'android:label="[^"]*"', f'android:label="{app_label}"', s)
+              m.write_text(s, encoding="utf-8")
+          PY
 
       - name: Set your logo as app icon
         run: |
-          set -e
           LOGO_PATH=""
           if [ -f "assets/images/bmt_logo.png" ]; then
             LOGO_PATH="assets/images/bmt_logo.png"
@@ -89,9 +100,9 @@ jobs:
             LOGO_PATH="assets/bmt_logo.png"
           fi
           if [ -n "$LOGO_PATH" ]; then
-            flutter pub add --dev flutter_launcher_icons
+            flutter pub add --dev flutter_launcher_icons || true
             printf "flutter_launcher_icons:\n  android: true\n  ios: false\n  image_path: \"%s\"\n  adaptive_icon_background: \"#FFFFFF\"\n  adaptive_icon_foreground: \"%s\"\n" "$LOGO_PATH" "$LOGO_PATH" > flutter_launcher_icons.yaml
-            dart run flutter_launcher_icons -f flutter_launcher_icons.yaml
+            dart run flutter_launcher_icons -f flutter_launcher_icons.yaml || true
           fi
 
       - name: Install dependencies
