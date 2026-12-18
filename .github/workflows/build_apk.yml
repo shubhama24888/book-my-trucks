@@ -68,28 +68,45 @@ jobs:
             fi
           fi
 
-      - name: Set app ID, name, and minSdk 23
+      - name: Ensure Android v2 embedding, app ID, name, and minSdk 23
         env:
           APP_ID: ${{ matrix.role.app_id }}
           APP_LABEL: ${{ matrix.role.app_label }}
         run: |
+          set -e
+          if [ ! -f "android/app/build.gradle" ] && [ ! -f "android/app/build.gradle.kts" ]; then
+            flutter create . --org com.bookmytrucks.app --project-name book_my_trucks
+          fi
+          mkdir -p android/app/src/main/kotlin/com/bookmytrucks/app
+          cat <<'EOF' > android/app/src/main/kotlin/com/bookmytrucks/app/MainActivity.kt
+package com.bookmytrucks.app
+
+import io.flutter.embedding.android.FlutterActivity
+
+class MainActivity : FlutterActivity()
+EOF
           python3 - <<'PY'
-          import os, pathlib, re
-          app_id = os.environ["APP_ID"]
-          app_label = os.environ["APP_LABEL"]
-          for name in ["android/app/build.gradle", "android/app/build.gradle.kts"]:
-              p = pathlib.Path(name)
-              if p.exists():
-                  s = p.read_text(encoding="utf-8", errors="ignore")
-                  s = re.sub(r'applicationId\s*=?\s*["\'][^"\']+["\']', f'applicationId = "{app_id}"', s)
-                  s = re.sub(r'minSdk(Version)?\s*=?\s*(?:flutter\.minSdkVersion|\d+)', 'minSdk = 23', s)
-                  p.write_text(s, encoding="utf-8")
-          m = pathlib.Path("android/app/src/main/AndroidManifest.xml")
-          if m.exists():
-              s = m.read_text(encoding="utf-8", errors="ignore")
-              s = re.sub(r'android:label="[^"]*"', f'android:label="{app_label}"', s)
-              m.write_text(s, encoding="utf-8")
-          PY
+import os, pathlib, re
+app_id = os.environ["APP_ID"]
+app_label = os.environ["APP_LABEL"]
+for name in ["android/app/build.gradle", "android/app/build.gradle.kts"]:
+    p = pathlib.Path(name)
+    if p.exists():
+        s = p.read_text(encoding="utf-8", errors="ignore")
+        s = re.sub(r'applicationId\s*=?\s*["\'][^"\']+["\']', f'applicationId = "{app_id}"', s)
+        s = re.sub(r'minSdk(Version)?\s*=?\s*(?:flutter\.minSdkVersion|\d+)', 'minSdk = 23', s)
+        p.write_text(s, encoding="utf-8")
+m = pathlib.Path("android/app/src/main/AndroidManifest.xml")
+if m.exists():
+    s = m.read_text(encoding="utf-8", errors="ignore")
+    s = re.sub(r'android:label="[^"]*"', f'android:label="{app_label}"', s)
+    if 'name="flutterEmbedding"' not in s:
+        s = s.replace(
+            '</application>',
+            '    <meta-data android:name="flutterEmbedding" android:value="2" />\n    </application>'
+        )
+    m.write_text(s, encoding="utf-8")
+PY
 
       - name: Set your logo as app icon
         run: |
@@ -111,7 +128,6 @@ jobs:
       - name: Build APK
         run: |
           set -e
-          flutter clean
           flutter build apk --release -t ${{ matrix.role.target }}
           cp build/app/outputs/flutter-apk/app-release.apk "release_apks/${{ matrix.role.apk_name }}"
 
