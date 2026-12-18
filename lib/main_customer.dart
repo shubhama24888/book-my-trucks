@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'core/bmt_theme.dart';
 import 'screens/bmt_welcome_screen.dart';
+import 'screens/bmt_otp_kyc_screen.dart';
 import 'screens/customer_home_sketch_screen.dart';
 
-void main() {
+void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp();
   runApp(const BookMyTrucksCustomerApp());
 }
 
@@ -18,7 +21,10 @@ class BookMyTrucksCustomerApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: bmtTheme(),
       home: const BmtWelcomeScreen(
-        nextScreen: CustomerHomeSketchScreen(),
+        nextScreen: BmtOtpKycScreen(
+          role: 'customer',
+          nextScreen: CustomerHomeSketchScreen(),
+        ),
         appTagline: 'Book My Trucks - User',
       ),
     );
