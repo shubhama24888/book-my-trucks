@@ -12,9 +12,7 @@ void main() async {
 }
 
 class BookMyTrucksTransporterApp extends StatelessWidget {
-  const BookMyTrucksTransporterApp({super.key});
-
-  @override
+  const BookMyTrucksTransporterApp({super.key
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Book My Trucks - Transporter',
