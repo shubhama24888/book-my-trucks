@@ -1,13 +1,14 @@
 name: Build BMT Release APKs
 
 on:
-  workflow_dispatch:
   push:
-    branches: [ main ]
+    branches: [ "main" ]
+  workflow_dispatch:
 
 jobs:
   build-release-apks:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -21,61 +22,94 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.24.0'
+          flutter-version: '3.24.5'
           channel: 'stable'
+          cache: true
 
       - name: Ensure Android v2 project exists and set Kotlin 1.9.24
         run: |
-          if [ ! -d "android" ]; then
-            flutter create . --platforms android --org com.bookmytrucks --project-name book_my_trucks
+          if [ ! -f "android/app/build.gradle" ] && [ ! -f "android/app/build.gradle.kts" ]; then
+            flutter create . --org com.bookmytrucks.app --project-name book_my_trucks
           fi
-          find android -maxdepth 3 \( -name "settings.gradle" -o -name "settings.gradle.kts" -o -name "build.gradle" -o -name "build.gradle.kts" \) -exec sed -i -E 's/1\.[78]\.[0-9]+(-[A-Za-z0-9._-]+)?/1.9.24/g' {} +
-
-      - name: Decode Keystore and create key.properties
-        env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-        run: |
-          mkdir -p android/app
-          echo "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > android/app/bmt-release-key.jks
-          cat <<EOF > android/key.properties
-          storePassword=$STORE_PASSWORD
-          keyPassword=$KEY_PASSWORD
-          keyAlias=$KEY_ALIAS
-          storeFile=bmt-release-key.jks
-          EOF
+          if [ -f "android/settings.gradle" ]; then
+            sed -i 's/org.jetbrains.kotlin.android" version "[0-9.]*"/org.jetbrains.kotlin.android" version "1.9.24"/g' android/settings.gradle
+          fi
+          if [ -f "android/settings.gradle.kts" ]; then
+            sed -i 's/org.jetbrains.kotlin.android" version "[0-9.]*"/org.jetbrains.kotlin.android" version "1.9.24"/g' android/settings.gradle.kts
+          fi
 
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Decode Keystore and create key.properties
+        env:
+          KEYSTORE_BASE64: ${{ secrets.BMT_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.BMT_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.BMT_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.BMT_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            mkdir -p android/app
+            echo "$KEYSTORE_BASE64" | base64 -d > android/app/bmt-release-key.jks
+            cat <<EOF > android/key.properties
+          storePassword=${KEYSTORE_PASSWORD}
+          keyPassword=${KEY_PASSWORD}
+          keyAlias=${KEY_ALIAS}
+          storeFile=bmt-release-key.jks
+          EOF
+          fi
+
       - name: Build Customer Release APK
         run: |
-          flutter build apk --release --target lib/main_customer.dart
-          cp build/app/outputs/flutter-apk/app-release.apk BMT-customer-release.apk
+          if [ -f "android/app/build.gradle" ]; then
+            sed -i 's/applicationId "[^"]*"/applicationId "com.bookmytrucks.app.customer"/g' android/app/build.gradle
+            sed -i "s/applicationId '[^']*'/applicationId 'com.bookmytrucks.app.customer'/g" android/app/build.gradle
+          fi
+          if [ -f "android/app/build.gradle.kts" ]; then
+            sed -i 's/applicationId = "[^"]*"/applicationId = "com.bookmytrucks.app.customer"/g' android/app/build.gradle.kts
+          fi
+          flutter build apk --release -t lib/main_customer.dart
+          mkdir -p release_apks
+          cp build/app/outputs/flutter-apk/app-release.apk release_apks/BMT-customer-release.apk
 
       - name: Build Driver Release APK
         run: |
-          flutter build apk --release --target lib/main_driver.dart
-          cp build/app/outputs/flutter-apk/app-release.apk BMT-driver-release.apk
+          if [ -f "android/app/build.gradle" ]; then
+            sed -i 's/applicationId "[^"]*"/applicationId "com.bookmytrucks.app.driver"/g' android/app/build.gradle
+            sed -i "s/applicationId '[^']*'/applicationId 'com.bookmytrucks.app.driver'/g" android/app/build.gradle
+          fi
+          if [ -f "android/app/build.gradle.kts" ]; then
+            sed -i 's/applicationId = "[^"]*"/applicationId = "com.bookmytrucks.app.driver"/g' android/app/build.gradle.kts
+          fi
+          flutter build apk --release -t lib/main_driver.dart
+          cp build/app/outputs/flutter-apk/app-release.apk release_apks/BMT-driver-release.apk
 
       - name: Build Transporter Release APK
         run: |
-          flutter build apk --release --target lib/main_transporter.dart
-          cp build/app/outputs/flutter-apk/app-release.apk BMT-transporter-release.apk
+          if [ -f "android/app/build.gradle" ]; then
+            sed -i 's/applicationId "[^"]*"/applicationId "com.bookmytrucks.app.transporter"/g' android/app/build.gradle
+            sed -i "s/applicationId '[^']*'/applicationId 'com.bookmytrucks.app.transporter'/g" android/app/build.gradle
+          fi
+          if [ -f "android/app/build.gradle.kts" ]; then
+            sed -i 's/applicationId = "[^"]*"/applicationId = "com.bookmytrucks.app.transporter"/g' android/app/build.gradle.kts
+          fi
+          flutter build apk --release -t lib/main_transporter.dart
+          cp build/app/outputs/flutter-apk/app-release.apk release_apks/BMT-transporter-release.apk
 
       - name: Build Admin Release APK
         run: |
-          flutter build apk --release --target lib/main_admin.dart
-          cp build/app/outputs/flutter-apk/app-release.apk BMT-admin-release.apk
+          if [ -f "android/app/build.gradle" ]; then
+            sed -i 's/applicationId "[^"]*"/applicationId "com.bookmytrucks.app.admin"/g' android/app/build.gradle
+            sed -i "s/applicationId '[^']*'/applicationId 'com.bookmytrucks.app.admin'/g" android/app/build.gradle
+          fi
+          if [ -f "android/app/build.gradle.kts" ]; then
+            sed -i 's/applicationId = "[^"]*"/applicationId = "com.bookmytrucks.app.admin"/g' android/app/build.gradle.kts
+          fi
+          flutter build apk --release -t lib/main_admin.dart
+          cp build/app/outputs/flutter-apk/app-release.apk release_apks/BMT-admin-release.apk
 
       - name: Upload Release APKs
         uses: actions/upload-artifact@v4
         with:
           name: BMT-Release-APKs
-          path: |
-            BMT-customer-release.apk
-            BMT-driver-release.apk
-            BMT-transporter-release.apk
-            BMT-admin-release.apk
+          path: release_apks/*.apk
