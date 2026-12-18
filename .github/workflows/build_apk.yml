@@ -37,10 +37,10 @@ jobs:
           if [ -f "android/settings.gradle.kts" ]; then
             sed -i 's/org.jetbrains.kotlin.android" version "[0-9.]*"/org.jetbrains.kotlin.android" version "1.9.24"/g' android/settings.gradle.kts
           fi
-   - name: Set minSdkVersion to 23
-     run: |
-       sed -i 's/minSdkVersion 21/minSdkVersion 23/g; s/minSdk = 21/minSdk = 23/g' android/app/build.gradle android/app/build.gradle.kts 2>/dev/null || true
-       
+           - name: Set minSdkVersion to 23
+        run: |
+          sed -i 's/minSdkVersion 21/minSdkVersion 23/g; s/minSdk = 21/minSdk = 23/g' android/app/build.gradle android/app/build.gradle.kts 2>/dev/null || true
+
       - name: Install dependencies
         run: flutter pub get
 
