@@ -82,9 +82,15 @@ jobs:
       - name: Set your logo as app icon
         run: |
           set -e
-          if [ -f "assets/bmt_logo.png" ]; then
+          LOGO_PATH=""
+          if [ -f "assets/images/bmt_logo.png" ]; then
+            LOGO_PATH="assets/images/bmt_logo.png"
+          elif [ -f "assets/bmt_logo.png" ]; then
+            LOGO_PATH="assets/bmt_logo.png"
+          fi
+          if [ -n "$LOGO_PATH" ]; then
             flutter pub add --dev flutter_launcher_icons
-            printf "flutter_launcher_icons:\n  android: true\n  ios: false\n  image_path: \"assets/bmt_logo.png\"\n  adaptive_icon_background: \"#FFFFFF\"\n  adaptive_icon_foreground: \"assets/bmt_logo.png\"\n" > flutter_launcher_icons.yaml
+            printf "flutter_launcher_icons:\n  android: true\n  ios: false\n  image_path: \"%s\"\n  adaptive_icon_background: \"#FFFFFF\"\n  adaptive_icon_foreground: \"%s\"\n" "$LOGO_PATH" "$LOGO_PATH" > flutter_launcher_icons.yaml
             dart run flutter_launcher_icons -f flutter_launcher_icons.yaml
           fi
 
