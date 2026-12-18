@@ -61,50 +61,39 @@ jobs:
 
       - name: Build Customer Release APK
         run: |
-          if [ -f "android/app/build.gradle" ]; then
-            sed -i 's/applicationId "[^"]*"/applicationId "com.bookmytrucks.app.customer"/g' android/app/build.gradle
-            sed -i "s/applicationId '[^']*'/applicationId 'com.bookmytrucks.app.customer'/g" android/app/build.gradle
-          fi
-          if [ -f "android/app/build.gradle.kts" ]; then
-            sed -i 's/applicationId = "[^"]*"/applicationId = "com.bookmytrucks.app.customer"/g' android/app/build.gradle.kts
-          fi
+          for f in android/app/build.gradle android/app/build.gradle.kts; do
+            [ -f "$f" ] && sed -i -E 's/(applicationId[[:space:]]*=?[[:space:]]*)["'\''][^"'\'']*["'\'']/\1"com.bookmytrucks.app.customer"/g' "$f"
+          done
+          [ -f "android/app/src/main/AndroidManifest.xml" ] && sed -i -E 's/android:label="[^"]*"/android:label="BMT Customer"/g' android/app/src/main/AndroidManifest.xml
+          flutter clean
           flutter build apk --release -t lib/main_customer.dart
           mkdir -p release_apks
           cp build/app/outputs/flutter-apk/app-release.apk release_apks/BMT-customer-release.apk
 
       - name: Build Driver Release APK
         run: |
-          if [ -f "android/app/build.gradle" ]; then
-            sed -i 's/applicationId "[^"]*"/applicationId "com.bookmytrucks.app.driver"/g' android/app/build.gradle
-            sed -i "s/applicationId '[^']*'/applicationId 'com.bookmytrucks.app.driver'/g" android/app/build.gradle
-          fi
-          if [ -f "android/app/build.gradle.kts" ]; then
-            sed -i 's/applicationId = "[^"]*"/applicationId = "com.bookmytrucks.app.driver"/g' android/app/build.gradle.kts
-          fi
+          for f in android/app/build.gradle android/app/build.gradle.kts; do
+            [ -f "$f" ] && sed -i -E 's/(applicationId[[:space:]]*=?[[:space:]]*)["'\''][^"'\'']*["'\'']/\1"com.bookmytrucks.app.driver"/g' "$f"
+          done
+          [ -f "android/app/src/main/AndroidManifest.xml" ] && sed -i -E 's/android:label="[^"]*"/android:label="BMT Driver"/g' android/app/src/main/AndroidManifest.xml
           flutter build apk --release -t lib/main_driver.dart
           cp build/app/outputs/flutter-apk/app-release.apk release_apks/BMT-driver-release.apk
 
       - name: Build Transporter Release APK
         run: |
-          if [ -f "android/app/build.gradle" ]; then
-            sed -i 's/applicationId "[^"]*"/applicationId "com.bookmytrucks.app.transporter"/g' android/app/build.gradle
-            sed -i "s/applicationId '[^']*'/applicationId 'com.bookmytrucks.app.transporter'/g" android/app/build.gradle
-          fi
-          if [ -f "android/app/build.gradle.kts" ]; then
-            sed -i 's/applicationId = "[^"]*"/applicationId = "com.bookmytrucks.app.transporter"/g' android/app/build.gradle.kts
-          fi
+          for f in android/app/build.gradle android/app/build.gradle.kts; do
+            [ -f "$f" ] && sed -i -E 's/(applicationId[[:space:]]*=?[[:space:]]*)["'\''][^"'\'']*["'\'']/\1"com.bookmytrucks.app.transporter"/g' "$f"
+          done
+          [ -f "android/app/src/main/AndroidManifest.xml" ] && sed -i -E 's/android:label="[^"]*"/android:label="BMT Transporter"/g' android/app/src/main/AndroidManifest.xml
           flutter build apk --release -t lib/main_transporter.dart
           cp build/app/outputs/flutter-apk/app-release.apk release_apks/BMT-transporter-release.apk
 
       - name: Build Admin Release APK
         run: |
-          if [ -f "android/app/build.gradle" ]; then
-            sed -i 's/applicationId "[^"]*"/applicationId "com.bookmytrucks.app.admin"/g' android/app/build.gradle
-            sed -i "s/applicationId '[^']*'/applicationId 'com.bookmytrucks.app.admin'/g" android/app/build.gradle
-          fi
-          if [ -f "android/app/build.gradle.kts" ]; then
-            sed -i 's/applicationId = "[^"]*"/applicationId = "com.bookmytrucks.app.admin"/g' android/app/build.gradle.kts
-          fi
+          for f in android/app/build.gradle android/app/build.gradle.kts; do
+            [ -f "$f" ] && sed -i -E 's/(applicationId[[:space:]]*=?[[:space:]]*)["'\''][^"'\'']*["'\'']/\1"com.bookmytrucks.app.admin"/g' "$f"
+          done
+          [ -f "android/app/src/main/AndroidManifest.xml" ] && sed -i -E 's/android:label="[^"]*"/android:label="BMT Admin"/g' android/app/src/main/AndroidManifest.xml
           flutter build apk --release -t lib/main_admin.dart
           cp build/app/outputs/flutter-apk/app-release.apk release_apks/BMT-admin-release.apk
 
