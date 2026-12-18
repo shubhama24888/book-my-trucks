@@ -71,9 +71,14 @@ jobs:
           EOF
           fi
 
-      - name: Build Customer Release APK
+            - name: Build Customer Release APK
         run: |
           flutter clean
+          for f in android/app/build.gradle android/app/build.gradle.kts; do
+            if [ -f "$f" ]; then
+              sed -i 's/applicationId[[:space:]]*=[[:space:]]*"[^"]*"/applicationId = "com.bookmytrucks.app.customer"/g; s/applicationId[[:space:]]*"[^"]*"/applicationId "com.bookmytrucks.app.customer"/g' "$f"
+            fi
+          done
           flutter build apk --release -t lib/main_customer.dart
           mkdir -p release_apks
           cp build/app/outputs/flutter-apk/app-release.apk release_apks/BMT-Customer-release.apk
