@@ -4,13 +4,11 @@ import 'package:flutter/material.dart';
 class BmtWelcomeScreen extends StatefulWidget {
   final Widget nextScreen;
   final String appTagline;
-  final String logoAssetPath;
 
   const BmtWelcomeScreen({
     super.key,
     required this.nextScreen,
     this.appTagline = 'Tarakki Ka Naya Tareeka',
-    this.logoAssetPath = 'assets/images/bmt_logo.png',
   });
 
   @override
@@ -52,10 +50,56 @@ class _BmtWelcomeScreenState extends State<BmtWelcomeScreen> {
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(20),
                   ),
-                  child: Image.asset(
-                    widget.logoAssetPath,
-                    height: 92,
-                    fit: BoxFit.contain,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Text(
+                        'Book ',
+                        style: TextStyle(
+                          color: brandPurple,
+                          fontSize: 28,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: brandPurple,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.local_shipping_rounded,
+                              color: Colors.white,
+                              size: 20,
+                            ),
+                            Text(
+                              'my',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 20,
+                                fontWeight: FontWeight.w800,
+                                fontStyle: FontStyle.italic,
+                                height: 1.0,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Text(
+                        ' Trucks',
+                        style: TextStyle(
+                          color: brandPurple,
+                          fontSize: 28,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 18),
