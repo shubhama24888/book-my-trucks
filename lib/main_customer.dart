@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'core/bmt_theme.dart';
+import 'screens/bmt_welcome_screen.dart';
 import 'screens/customer_home_sketch_screen.dart';
 
 void main() {
@@ -16,7 +17,10 @@ class BookMyTrucksCustomerApp extends StatelessWidget {
       title: 'Book My Trucks - Customer',
       debugShowCheckedModeBanner: false,
       theme: bmtTheme(),
-      home: const CustomerHomeSketchScreen(),
+      home: const BmtWelcomeScreen(
+        nextScreen: CustomerHomeSketchScreen(),
+        appTagline: 'Book My Trucks - User',
+      ),
     );
   }
 }
