@@ -1,18 +1,32 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'core/bmt_theme.dart';
-import 'apps/driver_app.dart';
 import 'screens/bmt_welcome_screen.dart';
+import 'screens/bmt_otp_kyc_screen.dart';
+import 'screens/driver_app_screen.dart';
 
-void main() {
-  runApp(
-    MaterialApp(
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp();
+  runApp(const BookMyTrucksDriverApp());
+}
+
+class BookMyTrucksDriverApp extends StatelessWidget {
+  const BookMyTrucksDriverApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
       title: 'Book My Trucks - Driver',
       debugShowCheckedModeBanner: false,
       theme: bmtTheme(),
       home: const BmtWelcomeScreen(
-        nextScreen: DriverAppScreen(),
+        nextScreen: BmtOtpKycScreen(
+          role: 'driver',
+          nextScreen: DriverAppScreen(),
+        ),
         appTagline: 'Book My Trucks - Driver',
       ),
-    ),
-  );
+    );
+  }
 }
