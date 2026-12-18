@@ -78,35 +78,19 @@ jobs:
             flutter create . --org com.bookmytrucks.app --project-name book_my_trucks
           fi
           mkdir -p android/app/src/main/kotlin/com/bookmytrucks/app
-          cat <<'EOF' > android/app/src/main/kotlin/com/bookmytrucks/app/MainActivity.kt
-package com.bookmytrucks.app
-
-import io.flutter.embedding.android.FlutterActivity
-
-class MainActivity : FlutterActivity()
-EOF
-          python3 - <<'PY'
-import os, pathlib, re
-app_id = os.environ["APP_ID"]
-app_label = os.environ["APP_LABEL"]
-for name in ["android/app/build.gradle", "android/app/build.gradle.kts"]:
-    p = pathlib.Path(name)
-    if p.exists():
-        s = p.read_text(encoding="utf-8", errors="ignore")
-        s = re.sub(r'applicationId\s*=?\s*["\'][^"\']+["\']', f'applicationId = "{app_id}"', s)
-        s = re.sub(r'minSdk(Version)?\s*=?\s*(?:flutter\.minSdkVersion|\d+)', 'minSdk = 23', s)
-        p.write_text(s, encoding="utf-8")
-m = pathlib.Path("android/app/src/main/AndroidManifest.xml")
-if m.exists():
-    s = m.read_text(encoding="utf-8", errors="ignore")
-    s = re.sub(r'android:label="[^"]*"', f'android:label="{app_label}"', s)
-    if 'name="flutterEmbedding"' not in s:
-        s = s.replace(
-            '</application>',
-            '    <meta-data android:name="flutterEmbedding" android:value="2" />\n    </application>'
-        )
-    m.write_text(s, encoding="utf-8")
-PY
+          printf "package com.bookmytrucks.app\n\nimport io.flutter.embedding.android.FlutterActivity\n\nclass MainActivity : FlutterActivity()\n" > android/app/src/main/kotlin/com/bookmytrucks/app/MainActivity.kt
+          for f in android/app/build.gradle android/app/build.gradle.kts; do
+            if [ -f "$f" ]; then
+              sed -i "s/applicationId \"[^\"]*\"/applicationId \"$APP_ID\"/g; s/applicationId = \"[^\"]*\"/applicationId = \"$APP_ID\"/g; s/minSdkVersion flutter.minSdkVersion/minSdkVersion 23/g; s/minSdk = flutter.minSdkVersion/minSdk = 23/g" "$f"
+            fi
+          done
+          M="android/app/src/main/AndroidManifest.xml"
+          if [ -f "$M" ]; then
+            sed -i "s/android:label=\"[^\"]*\"/android:label=\"$APP_LABEL\"/g" "$M"
+            if ! grep -q "flutterEmbedding" "$M"; then
+              sed -i "s|</application>|    <meta-data android:name=\"flutterEmbedding\" android:value=\"2\" />\n    </application>|g" "$M"
+            fi
+          fi
 
       - name: Set your logo as app icon
         run: |
