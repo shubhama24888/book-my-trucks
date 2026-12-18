@@ -16,7 +16,7 @@ class BookMyTrucksAdminApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Ma
+    return MaterialApp(
       title: 'Book My Trucks - Admin',
       debugShowCheckedModeBanner: false,
       theme: bmtTheme(),
