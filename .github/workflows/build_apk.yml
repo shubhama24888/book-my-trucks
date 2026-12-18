@@ -74,27 +74,58 @@ jobs:
       - name: Build Customer Release APK
         run: |
           flutter clean
-          for f in android/app/build.gradle android/app/build.gradle.kts; do
-            if [ -f "$f" ]; then
-              sed -i 's/applicationId[[:space:]]*=[[:space:]]*"[^"]*"/applicationId = "com.bookmytrucks.app.customer"/g; s/applicationId[[:space:]]*"[^"]*"/applicationId "com.bookmytrucks.app.customer"/g' "$f"
-            fi
-          done
+          python3 -c '
+          import pathlib, re
+          for p in ["android/app/build.gradle", "android/app/build.gradle.kts"]:
+              f = pathlib.Path(p)
+              if f.exists():
+                  s = f.read_text()
+                  s = re.sub(r"applicationId\s*=?\s*[\"'\''][^\"'\'']+[\"'\'']", "applicationId = \"com.bookmytrucks.app.customer\"", s)
+                  f.write_text(s)
+          '
           flutter build apk --release -t lib/main_customer.dart
           mkdir -p release_apks
           cp build/app/outputs/flutter-apk/app-release.apk release_apks/BMT-Customer-release.apk
 
       - name: Build Driver Release APK
         run: |
+          python3 -c '
+          import pathlib, re
+          for p in ["android/app/build.gradle", "android/app/build.gradle.kts"]:
+              f = pathlib.Path(p)
+              if f.exists():
+                  s = f.read_text()
+                  s = re.sub(r"applicationId\s*=?\s*[\"'\''][^\"'\'']+[\"'\'']", "applicationId = \"com.bookmytrucks.app.driver\"", s)
+                  f.write_text(s)
+          '
           flutter build apk --release -t lib/main_driver.dart
           cp build/app/outputs/flutter-apk/app-release.apk release_apks/BMT-Driver-release.apk
 
       - name: Build Transporter Release APK
         run: |
+          python3 -c '
+          import pathlib, re
+          for p in ["android/app/build.gradle", "android/app/build.gradle.kts"]:
+              f = pathlib.Path(p)
+              if f.exists():
+                  s = f.read_text()
+                  s = re.sub(r"applicationId\s*=?\s*[\"'\''][^\"'\'']+[\"'\'']", "applicationId = \"com.bookmytrucks.app.transporter\"", s)
+                  f.write_text(s)
+          '
           flutter build apk --release -t lib/main_transporter.dart
           cp build/app/outputs/flutter-apk/app-release.apk release_apks/BMT-Transporter-release.apk
 
       - name: Build Admin Release APK
         run: |
+          python3 -c '
+          import pathlib, re
+          for p in ["android/app/build.gradle", "android/app/build.gradle.kts"]:
+              f = pathlib.Path(p)
+              if f.exists():
+                  s = f.read_text()
+                  s = re.sub(r"applicationId\s*=?\s*[\"'\''][^\"'\'']+[\"'\'']", "applicationId = \"com.bookmytrucks.app.admin\"", s)
+                  f.write_text(s)
+          '
           flutter build apk --release -t lib/main_admin.dart
           cp build/app/outputs/flutter-apk/app-release.apk release_apks/BMT-Admin-release.apk
 
