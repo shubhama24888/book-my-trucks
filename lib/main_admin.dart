@@ -1,18 +1,32 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'core/bmt_theme.dart';
-import 'apps/admin_panel.dart';
 import 'screens/bmt_welcome_screen.dart';
+import 'screens/bmt_otp_kyc_screen.dart';
+import 'screens/admin_panel_screen.dart';
 
-void main() {
-  runApp(
-    MaterialApp(
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp();
+  runApp(const BookMyTrucksAdminApp());
+}
+
+class BookMyTrucksAdminApp extends StatelessWidget {
+  const BookMyTrucksAdminApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
       title: 'Book My Trucks - Admin',
       debugShowCheckedModeBanner: false,
       theme: bmtTheme(),
       home: const BmtWelcomeScreen(
-        nextScreen: AdminPanelScreen(),
+        nextScreen: BmtOtpKycScreen(
+          role: 'admin',
+          nextScreen: AdminPanelScreen(),
+        ),
         appTagline: 'Book My Trucks - Admin',
       ),
-    ),
-  );
+    );
+  }
 }
