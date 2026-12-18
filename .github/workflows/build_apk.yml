@@ -28,6 +28,7 @@ jobs:
 
       - name: Ensure Android v2 project exists and set Kotlin 1.9.24
         run: |
+          set -e
           if [ ! -f "android/app/build.gradle" ] && [ ! -f "android/app/build.gradle.kts" ]; then
             flutter create . --org com.bookmytrucks.app --project-name book_my_trucks
           fi
@@ -40,18 +41,12 @@ jobs:
 
       - name: Set minSdkVersion to 23
         run: |
-          python3 -c '
-          import pathlib, re
-          for p in ["android/app/build.gradle", "android/app/build.gradle.kts"]:
-              f = pathlib.Path(p)
-              if f.exists():
-                  s = f.read_text()
-                  s = re.sub(r"minSdk(Version)?\s*=?\s*(?:flutter\.minSdkVersion|\d+)", "minSdk = 23", s)
-                  f.write_text(s)
-          '
-
-      - name: Install dependencies
-        run: flutter pub get
+          set -e
+          for f in android/app/build.gradle android/app/build.gradle.kts; do
+            if [ -f "$f" ]; then
+              sed -i 's/minSdkVersion flutter.minSdkVersion/minSdkVersion 23/g; s/minSdk = flutter.minSdkVersion/minSdk = 23/g' "$f"
+            fi
+          done
 
       - name: Decode Keystore and create key.properties
         env:
@@ -60,74 +55,42 @@ jobs:
           KEY_ALIAS: ${{ secrets.BMT_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.BMT_KEY_PASSWORD }}
         run: |
+          set -e
+          mkdir -p android/app release_apks
           if [ -n "$KEYSTORE_BASE64" ]; then
-            mkdir -p android/app
-            echo "$KEYSTORE_BASE64" | base64 -d > android/app/bmt-release-key.jks
-            cat <<EOF > android/key.properties
-          storePassword=$KEYSTORE_PASSWORD
-          keyPassword=$KEY_PASSWORD
-          keyAlias=$KEY_ALIAS
-          storeFile=bmt-release-key.jks
-          EOF
+            echo "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > android/app/bmt-release-key.jks
+            printf "storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=bmt-release-key.jks\n" "$KEYSTORE_PASSWORD" "$KEY_PASSWORD" "$KEY_ALIAS" > android/key.properties
           fi
 
-      - name: Build Customer Release APK
+      - name: Print Keystore SHA-1 and SHA-256
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.BMT_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.BMT_KEY_ALIAS }}
         run: |
+          if [ -f "android/app/bmt-release-key.jks" ]; then
+            keytool -list -v -keystore android/app/bmt-release-key.jks -alias "$KEY_ALIAS" -storepass "$KEYSTORE_PASSWORD" -keypass "$KEY_PASSWORD" | grep -E "SHA1:|SHA256:" || true
+          fi
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build All 4 Role APKs
+        run: |
+          set -e
           flutter clean
-          python3 -c '
-          import pathlib, re
-          for p in ["android/app/build.gradle", "android/app/build.gradle.kts"]:
-              f = pathlib.Path(p)
-              if f.exists():
-                  s = f.read_text()
-                  s = re.sub(r"applicationId\s*=?\s*[\"'\''][^\"'\'']+[\"'\'']", "applicationId = \"com.bookmytrucks.app.customer\"", s)
-                  f.write_text(s)
-          '
           flutter build apk --release -t lib/main_customer.dart
-          mkdir -p release_apks
           cp build/app/outputs/flutter-apk/app-release.apk release_apks/BMT-Customer-release.apk
 
-      - name: Build Driver Release APK
-        run: |
-          python3 -c '
-          import pathlib, re
-          for p in ["android/app/build.gradle", "android/app/build.gradle.kts"]:
-              f = pathlib.Path(p)
-              if f.exists():
-                  s = f.read_text()
-                  s = re.sub(r"applicationId\s*=?\s*[\"'\''][^\"'\'']+[\"'\'']", "applicationId = \"com.bookmytrucks.app.driver\"", s)
-                  f.write_text(s)
-          '
           flutter build apk --release -t lib/main_driver.dart
           cp build/app/outputs/flutter-apk/app-release.apk release_apks/BMT-Driver-release.apk
 
-      - name: Build Transporter Release APK
-        run: |
-          python3 -c '
-          import pathlib, re
-          for p in ["android/app/build.gradle", "android/app/build.gradle.kts"]:
-              f = pathlib.Path(p)
-              if f.exists():
-                  s = f.read_text()
-                  s = re.sub(r"applicationId\s*=?\s*[\"'\''][^\"'\'']+[\"'\'']", "applicationId = \"com.bookmytrucks.app.transporter\"", s)
-                  f.write_text(s)
-          '
           flutter build apk --release -t lib/main_transporter.dart
           cp build/app/outputs/flutter-apk/app-release.apk release_apks/BMT-Transporter-release.apk
 
-      - name: Build Admin Release APK
-        run: |
-          python3 -c '
-          import pathlib, re
-          for p in ["android/app/build.gradle", "android/app/build.gradle.kts"]:
-              f = pathlib.Path(p)
-              if f.exists():
-                  s = f.read_text()
-                  s = re.sub(r"applicationId\s*=?\s*[\"'\''][^\"'\'']+[\"'\'']", "applicationId = \"com.bookmytrucks.app.admin\"", s)
-                  f.write_text(s)
-          '
           flutter build apk --release -t lib/main_admin.dart
           cp build/app/outputs/flutter-apk/app-release.apk release_apks/BMT-Admin-release.apk
+
+          ls -lh release_apks/*.apk
 
       - name: Upload Release APKs
         uses: actions/upload-artifact@v4
