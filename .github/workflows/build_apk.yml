@@ -6,8 +6,32 @@ on:
   workflow_dispatch:
 
 jobs:
-  build-release-apks:
+  build-role-apks:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        role:
+          - name: User
+            app_label: Book My Trucks User
+            app_id: com.bookmytrucks.app.customer
+            target: lib/main_customer.dart
+            apk_name: BookMyTrucks-User.apk
+          - name: Driver
+            app_label: Book My Trucks Driver
+            app_id: com.bookmytrucks.app.driver
+            target: lib/main_driver.dart
+            apk_name: BookMyTrucks-Driver.apk
+          - name: Transporter
+            app_label: Book My Trucks Transporter
+            app_id: com.bookmytrucks.app.transporter
+            target: lib/main_transporter.dart
+            apk_name: BookMyTrucks-Transporter.apk
+          - name: Admin
+            app_label: Book My Trucks Admin Panel
+            app_id: com.bookmytrucks.app.admin
+            target: lib/main_admin.dart
+            apk_name: BookMyTrucks-Admin-Panel.apk
 
     steps:
       - name: Checkout code
@@ -26,28 +50,6 @@ jobs:
           channel: 'stable'
           cache: true
 
-      - name: Ensure Android v2 project exists and set Kotlin 1.9.24
-        run: |
-          set -e
-          if [ ! -f "android/app/build.gradle" ] && [ ! -f "android/app/build.gradle.kts" ]; then
-            flutter create . --org com.bookmytrucks.app --project-name book_my_trucks
-          fi
-          if [ -f "android/settings.gradle" ]; then
-            sed -i 's/org.jetbrains.kotlin.android" version "[0-9.]*"/org.jetbrains.kotlin.android" version "1.9.24"/g' android/settings.gradle
-          fi
-          if [ -f "android/settings.gradle.kts" ]; then
-            sed -i 's/org.jetbrains.kotlin.android" version "[0-9.]*"/org.jetbrains.kotlin.android" version "1.9.24"/g' android/settings.gradle.kts
-          fi
-
-      - name: Set minSdkVersion to 23
-        run: |
-          set -e
-          for f in android/app/build.gradle android/app/build.gradle.kts; do
-            if [ -f "$f" ]; then
-              sed -i 's/minSdkVersion flutter.minSdkVersion/minSdkVersion 23/g; s/minSdk = flutter.minSdkVersion/minSdk = 23/g' "$f"
-            fi
-          done
-
       - name: Decode Keystore and create key.properties
         env:
           KEYSTORE_BASE64: ${{ secrets.BMT_KEYSTORE_BASE64 }}
@@ -62,38 +64,42 @@ jobs:
             printf "storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=bmt-release-key.jks\n" "$KEYSTORE_PASSWORD" "$KEY_PASSWORD" "$KEY_ALIAS" > android/key.properties
           fi
 
-      - name: Print Keystore SHA-1 and SHA-256
-        env:
-          KEYSTORE_PASSWORD: ${{ secrets.BMT_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.BMT_KEY_ALIAS }}
+      - name: Set app ID, name, and minSdk 23
         run: |
-          if [ -f "android/app/bmt-release-key.jks" ]; then
-            keytool -list -v -keystore android/app/bmt-release-key.jks -alias "$KEY_ALIAS" -storepass "$KEYSTORE_PASSWORD" -keypass "$KEY_PASSWORD" | grep -E "SHA1:|SHA256:" || true
+          set -e
+          for f in android/app/build.gradle android/app/build.gradle.kts; do
+            if [ -f "$f" ]; then
+              sed -i "s/applicationId \"[^\"]*\"/applicationId \"${{ matrix.role.app_id }}\"/g" "$f"
+              sed -i "s/applicationId = \"[^\"]*\"/applicationId = \"${{ matrix.role.app_id }}\"/g" "$f"
+              sed -i "s/minSdkVersion flutter.minSdkVersion/minSdkVersion 23/g" "$f"
+              sed -i "s/minSdk = flutter.minSdkVersion/minSdk = 23/g" "$f"
+            fi
+          done
+          if [ -f "android/app/src/main/AndroidManifest.xml" ]; then
+            sed -i "s/android:label=\"[^\"]*\"/android:label=\"${{ matrix.role.app_label }}\"/g" android/app/src/main/AndroidManifest.xml
+          fi
+
+      - name: Set your logo as app icon
+        run: |
+          set -e
+          if [ -f "assets/bmt_logo.png" ]; then
+            flutter pub add --dev flutter_launcher_icons
+            printf "flutter_launcher_icons:\n  android: true\n  ios: false\n  image_path: \"assets/bmt_logo.png\"\n  adaptive_icon_background: \"#FFFFFF\"\n  adaptive_icon_foreground: \"assets/bmt_logo.png\"\n" > flutter_launcher_icons.yaml
+            dart run flutter_launcher_icons -f flutter_launcher_icons.yaml
           fi
 
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Build All 4 Role APKs
+      - name: Build APK
         run: |
           set -e
           flutter clean
-          flutter build apk --release -t lib/main_customer.dart
-          cp build/app/outputs/flutter-apk/app-release.apk release_apks/BMT-Customer-release.apk
+          flutter build apk --release -t ${{ matrix.role.target }}
+          cp build/app/outputs/flutter-apk/app-release.apk "release_apks/${{ matrix.role.apk_name }}"
 
-          flutter build apk --release -t lib/main_driver.dart
-          cp build/app/outputs/flutter-apk/app-release.apk release_apks/BMT-Driver-release.apk
-
-          flutter build apk --release -t lib/main_transporter.dart
-          cp build/app/outputs/flutter-apk/app-release.apk release_apks/BMT-Transporter-release.apk
-
-          flutter build apk --release -t lib/main_admin.dart
-          cp build/app/outputs/flutter-apk/app-release.apk release_apks/BMT-Admin-release.apk
-
-          ls -lh release_apks/*.apk
-
-      - name: Upload Release APKs
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: bmt-release-apks
+          name: bmt-${{ matrix.role.name }}-apk
           path: release_apks/*.apk
