@@ -37,9 +37,18 @@ jobs:
           if [ -f "android/settings.gradle.kts" ]; then
             sed -i 's/org.jetbrains.kotlin.android" version "[0-9.]*"/org.jetbrains.kotlin.android" version "1.9.24"/g' android/settings.gradle.kts
           fi
-           - name: Set minSdkVersion to 23
+
+      - name: Set minSdkVersion to 23
         run: |
-          sed -i 's/minSdkVersion 21/minSdkVersion 23/g; s/minSdk = 21/minSdk = 23/g' android/app/build.gradle android/app/build.gradle.kts 2>/dev/null || true
+          python3 -c '
+          import pathlib, re
+          for p in ["android/app/build.gradle", "android/app/build.gradle.kts"]:
+              f = pathlib.Path(p)
+              if f.exists():
+                  s = f.read_text()
+                  s = re.sub(r"minSdk(Version)?\s*=?\s*(?:flutter\.minSdkVersion|\d+)", "minSdk = 23", s)
+                  f.write_text(s)
+          '
 
       - name: Install dependencies
         run: flutter pub get
@@ -55,53 +64,37 @@ jobs:
             mkdir -p android/app
             echo "$KEYSTORE_BASE64" | base64 -d > android/app/bmt-release-key.jks
             cat <<EOF > android/key.properties
-          storePassword=${KEYSTORE_PASSWORD}
-          keyPassword=${KEY_PASSWORD}
-          keyAlias=${KEY_ALIAS}
+          storePassword=$KEYSTORE_PASSWORD
+          keyPassword=$KEY_PASSWORD
+          keyAlias=$KEY_ALIAS
           storeFile=bmt-release-key.jks
           EOF
           fi
 
       - name: Build Customer Release APK
         run: |
-          for f in android/app/build.gradle android/app/build.gradle.kts; do
-            [ -f "$f" ] && sed -i -E 's/(applicationId[[:space:]]*=?[[:space:]]*)["'\''][^"'\'']*["'\'']/\1"com.bookmytrucks.app.customer"/g' "$f"
-          done
-          [ -f "android/app/src/main/AndroidManifest.xml" ] && sed -i -E 's/android:label="[^"]*"/android:label="BMT Customer"/g' android/app/src/main/AndroidManifest.xml
           flutter clean
           flutter build apk --release -t lib/main_customer.dart
           mkdir -p release_apks
-          cp build/app/outputs/flutter-apk/app-release.apk release_apks/BMT-customer-release.apk
+          cp build/app/outputs/flutter-apk/app-release.apk release_apks/BMT-Customer-release.apk
 
       - name: Build Driver Release APK
         run: |
-          for f in android/app/build.gradle android/app/build.gradle.kts; do
-            [ -f "$f" ] && sed -i -E 's/(applicationId[[:space:]]*=?[[:space:]]*)["'\''][^"'\'']*["'\'']/\1"com.bookmytrucks.app.driver"/g' "$f"
-          done
-          [ -f "android/app/src/main/AndroidManifest.xml" ] && sed -i -E 's/android:label="[^"]*"/android:label="BMT Driver"/g' android/app/src/main/AndroidManifest.xml
           flutter build apk --release -t lib/main_driver.dart
-          cp build/app/outputs/flutter-apk/app-release.apk release_apks/BMT-driver-release.apk
+          cp build/app/outputs/flutter-apk/app-release.apk release_apks/BMT-Driver-release.apk
 
       - name: Build Transporter Release APK
         run: |
-          for f in android/app/build.gradle android/app/build.gradle.kts; do
-            [ -f "$f" ] && sed -i -E 's/(applicationId[[:space:]]*=?[[:space:]]*)["'\''][^"'\'']*["'\'']/\1"com.bookmytrucks.app.transporter"/g' "$f"
-          done
-          [ -f "android/app/src/main/AndroidManifest.xml" ] && sed -i -E 's/android:label="[^"]*"/android:label="BMT Transporter"/g' android/app/src/main/AndroidManifest.xml
           flutter build apk --release -t lib/main_transporter.dart
-          cp build/app/outputs/flutter-apk/app-release.apk release_apks/BMT-transporter-release.apk
+          cp build/app/outputs/flutter-apk/app-release.apk release_apks/BMT-Transporter-release.apk
 
       - name: Build Admin Release APK
         run: |
-          for f in android/app/build.gradle android/app/build.gradle.kts; do
-            [ -f "$f" ] && sed -i -E 's/(applicationId[[:space:]]*=?[[:space:]]*)["'\''][^"'\'']*["'\'']/\1"com.bookmytrucks.app.admin"/g' "$f"
-          done
-          [ -f "android/app/src/main/AndroidManifest.xml" ] && sed -i -E 's/android:label="[^"]*"/android:label="BMT Admin"/g' android/app/src/main/AndroidManifest.xml
           flutter build apk --release -t lib/main_admin.dart
-          cp build/app/outputs/flutter-apk/app-release.apk release_apks/BMT-admin-release.apk
+          cp build/app/outputs/flutter-apk/app-release.apk release_apks/BMT-Admin-release.apk
 
       - name: Upload Release APKs
         uses: actions/upload-artifact@v4
         with:
-          name: BMT-Release-APKs
+          name: bmt-release-apks
           path: release_apks/*.apk
