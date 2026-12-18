@@ -3,7 +3,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'core/bmt_theme.dart';
 import 'screens/bmt_welcome_screen.dart';
 import 'screens/bmt_otp_kyc_screen.dart';
-import 'screens/driver_app_screen.dart';
+import 'screens/customer_home_sketch_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -23,7 +23,7 @@ class BookMyTrucksDriverApp extends StatelessWidget {
       home: const BmtWelcomeScreen(
         nextScreen: BmtOtpKycScreen(
           role: 'driver',
-          nextScreen: DriverAppScreen(),
+          nextScreen: CustomerHomeSketchScreen(),
         ),
         appTagline: 'Book My Trucks - Driver',
       ),
