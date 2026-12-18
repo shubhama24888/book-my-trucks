@@ -1,31 +1,62 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:firebase_core/firebase_core.dart';
-import 'core/bmt_theme.dart';
-import 'screens/bmt_welcome_screen.dart';
-import 'screens/bmt_otp_kyc_screen.dart';
-import 'screens/customer_home_sketch_screen.dart';
 
-void main() async {
-  WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp();
-  runApp(const BookMyTrucksCustomerApp());
+void main() {
+  runZonedGuarded(() {
+    WidgetsFlutterBinding.ensureInitialized();
+    FlutterError.onError = (details) {
+      FlutterError.presentError(details);
+    };
+    runApp(const BmtTestApp());
+  }, (error, stack) {});
 }
 
-class BookMyTrucksCustomerApp extends StatelessWidget {
-  const BookMyTrucksCustomerApp({super.key});
+class BmtTestApp extends StatelessWidget {
+  const BmtTestApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Book My Trucks - Customer',
       debugShowCheckedModeBanner: false,
-      theme: bmtTheme(),
-      home: const BmtWelcomeScreen(
-        nextScreen: BmtOtpKycScreen(
-          role: 'customer',
-          nextScreen: CustomerHomeSketchScreen(),
+      title: 'Book My Trucks User',
+      theme: ThemeData(scaffoldBackgroundColor: Colors.white),
+      home: const BmtSafeHome(),
+    );
+  }
+}
+
+class BmtSafeHome extends StatelessWidget {
+  const BmtSafeHome({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: SafeArea(
+        child: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Image.asset(
+                'assets/images/bmt_logo.png',
+                height: 140,
+                fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) => const Icon(
+                  Icons.local_shipping,
+                  size: 80,
+                  color: Color(0xFF2D1B4E),
+                ),
+              ),
+              const SizedBox(height: 20),
+              const Text(
+                'Book My Trucks User',
+                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              const Text('Startup OK'),
+            ],
+          ),
         ),
-        appTagline: 'Book My Trucks - User',
       ),
     );
   }
