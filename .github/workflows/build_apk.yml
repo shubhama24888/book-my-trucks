@@ -180,6 +180,20 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Generate launcher icons from bmt_logo.png
+        run: |
+          flutter pub add --dev flutter_launcher_icons
+          cat <<'EOF' >> pubspec.yaml
+
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "assets/images/bmt_logo.png"
+  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_foreground: "assets/images/bmt_logo.png"
+EOF
+          dart run flutter_launcher_icons
+
       - name: Build Release APK
         run: |
           set -o pipefail
