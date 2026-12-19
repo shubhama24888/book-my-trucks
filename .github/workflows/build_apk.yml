@@ -2,7 +2,7 @@ name: Build BMT Release APKs
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ main ]
   workflow_dispatch:
 
 jobs:
@@ -11,125 +11,95 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        role:
-          - name: User
-            app_label: Book My Trucks User
+        include:
+          - role: User
+            app_name: BookMyTrucks
             app_id: com.bookmytrucks.app.customer
-            target: lib/main_customer.dart
-            apk_name: BookMyTrucks-User.apk
-          - name: Driver
-            app_label: Book My Trucks Driver
+            entry: lib/main_customer.dart
+            artifact: bmt-User-apk
+          - role: Driver
+            app_name: BMT Driver
             app_id: com.bookmytrucks.app.driver
-            target: lib/main_driver.dart
-            apk_name: BookMyTrucks-Driver.apk
-          - name: Transporter
-            app_label: Book My Trucks Transporter
+            entry: lib/main_driver.dart
+            artifact: bmt-Driver-apk
+          - role: Transporter
+            app_name: BMT Transporter
             app_id: com.bookmytrucks.app.transporter
-            target: lib/main_transporter.dart
-            apk_name: BookMyTrucks-Transporter.apk
-          - name: Admin
-            app_label: Book My Trucks Admin Panel
+            entry: lib/main_transporter.dart
+            artifact: bmt-Transporter-apk
+          - role: Admin
+            app_name: BMT Admin
             app_id: com.bookmytrucks.app.admin
-            target: lib/main_admin.dart
-            apk_name: BookMyTrucks-Admin-Panel.apk
+            entry: lib/main_admin.dart
+            artifact: bmt-Admin-apk
 
     steps:
-      - name: Checkout code
+      - name: Checkout repo
         uses: actions/checkout@v4
 
-      - name: Set up Java
+      - name: Setup Java
         uses: actions/setup-java@v4
         with:
-          distribution: 'temurin'
+          distribution: temurin
           java-version: '17'
 
-      - name: Set up Flutter
+      - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.24.5'
-          channel: 'stable'
-          cache: true
+          flutter-version: '3.24.0'
+          channel: stable
 
-      - name: Decode Keystore and create key.properties
+      - name: Fix logo asset path in pubspec
+        run: |
+          if [ ! -f assets/images/bmt_logo.png ]; then
+            echo "Missing assets/images/bmt_logo.png"
+            exit 1
+          fi
+          python3 - <<'PY'
+          p = "pubspec.yaml"
+          txt = open(p, encoding="utf-8").read()
+          if "assets/images/bmt_logo.png" not in txt:
+              if "assets:" in txt:
+                  txt = txt.replace("assets:\n", "assets:\n    - assets/images/bmt_logo.png\n", 1)
+              else:
+                  txt += "\nflutter:\n  assets:\n    - assets/images/bmt_logo.png\n"
+              open(p, "w", encoding="utf-8").write(txt)
+          PY
+
+      - name: Set Android app label and applicationId
+        run: |
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          GRADLE="android/app/build.gradle"
+          [ -f "$GRADLE" ] || GRADLE="android/app/build.gradle.kts"
+          python3 - <<PY
+          import re
+          m_path = "${MANIFEST}"
+          txt = open(m_path, encoding="utf-8").read()
+          txt = re.sub(r'android:label="[^"]*"', 'android:label="${{ matrix.app_name }}"', txt, count=1)
+          open(m_path, "w", encoding="utf-8").write(txt)
+
+          g_path = "${GRADLE}"
+          g = open(g_path, encoding="utf-8").read()
+          g = re.sub(r'applicationId\s*=?\s*"[^"]*"', 'applicationId = "${{ matrix.app_id }}"', g)
+          g = re.sub(r'applicationId\s+"[^"]*"', 'applicationId "${{ matrix.app_id }}"', g)
+          open(g_path, "w", encoding="utf-8").write(g)
+          PY
+
+      - name: Decode release keystore if present
+        if: env.BMT_KEYSTORE_BASE64 != ''
         env:
-          KEYSTORE_BASE64: ${{ secrets.BMT_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.BMT_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.BMT_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.BMT_KEY_PASSWORD }}
+          BMT_KEYSTORE_BASE64: ${{ secrets.BMT_KEYSTORE_BASE64 }}
         run: |
-          set -e
-          mkdir -p android/app release_apks
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > android/app/bmt-release-key.jks || true
-            if [ -s "android/app/bmt-release-key.jks" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ]; then
-              printf "storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=bmt-release-key.jks\n" "$KEYSTORE_PASSWORD" "$KEY_PASSWORD" "$KEY_ALIAS" > android/key.properties
-            else
-              rm -f android/app/bmt-release-key.jks
-            fi
-          fi
-
-      - name: Ensure Android v2 embedding, app ID, name, and minSdk 23
-        env:
-          APP_ID: ${{ matrix.role.app_id }}
-          APP_LABEL: ${{ matrix.role.app_label }}
-        run: |
-          set -e
-          if [ ! -f "android/app/build.gradle" ] && [ ! -f "android/app/build.gradle.kts" ]; then
-            flutter create . --org com.bookmytrucks.app --project-name book_my_trucks
-          fi
-          mkdir -p android/app/src/main/kotlin/com/bookmytrucks/app
-          printf "package com.bookmytrucks.app\n\nimport io.flutter.embedding.android.FlutterActivity\n\nclass MainActivity : FlutterActivity()\n" > android/app/src/main/kotlin/com/bookmytrucks/app/MainActivity.kt
-          for f in android/app/build.gradle android/app/build.gradle.kts; do
-            if [ -f "$f" ]; then
-              sed -i "s/applicationId \"[^\"]*\"/applicationId \"$APP_ID\"/g; s/applicationId = \"[^\"]*\"/applicationId = \"$APP_ID\"/g; s/minSdkVersion flutter.minSdkVersion/minSdkVersion 23/g; s/minSdk = flutter.minSdkVersion/minSdk = 23/g" "$f"
-            fi
-          done
-          M="android/app/src/main/AndroidManifest.xml"
-          if [ -f "$M" ]; then
-            sed -i "s/android:label=\"[^\"]*\"/android:label=\"$APP_LABEL\"/g" "$M"
-            if ! grep -q "flutterEmbedding" "$M"; then
-              sed -i "s|</application>|    <meta-data android:name=\"flutterEmbedding\" android:value=\"2\" />\n    </application>|g" "$M"
-            fi
-          fi
-
-      - name: Fix logo asset path if needed
-        run: |
-          set -e
-          mkdir -p assets/images
-          if [ ! -f "assets/images/bmt_logo.png" ]; then
-            FOUND_LOGO=$(find . -maxdepth 4 \( -iname "*logo*.png" -o -iname "*bmt*.png" \) | head -n 1 || true)
-            if [ -n "$FOUND_LOGO" ]; then
-              cp "$FOUND_LOGO" "assets/images/bmt_logo.png"
-            else
-              python3 -c 'p="pubspec.yaml"; t=open(p).read().replace("    - assets/images/bmt_logo.png\n", ""); open(p,"w").write(t)'
-            fi
-          fi
-
-      - name: Set your logo as app icon
-        run: |
-          LOGO_PATH=""
-          if [ -f "assets/images/bmt_logo.png" ]; then
-            LOGO_PATH="assets/images/bmt_logo.png"
-          elif [ -f "assets/bmt_logo.png" ]; then
-            LOGO_PATH="assets/bmt_logo.png"
-          fi
-          if [ -n "$LOGO_PATH" ]; then
-            flutter pub add --dev flutter_launcher_icons || true
-            printf "flutter_launcher_icons:\n  android: true\n  ios: false\n  image_path: \"%s\"\n  adaptive_icon_background: \"#FFFFFF\"\n  adaptive_icon_foreground: \"%s\"\n" "$LOGO_PATH" "$LOGO_PATH" > flutter_launcher_icons.yaml
-            dart run flutter_launcher_icons -f flutter_launcher_icons.yaml || true
-          fi
+          echo "$BMT_KEYSTORE_BASE64" | base64 -d > android/app/bmt-release-key.jks
 
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Build APK
-        run: |
-          set -e
-          flutter build apk --release -t ${{ matrix.role.target }}
-          cp build/app/outputs/flutter-apk/app-release.apk "release_apks/${{ matrix.role.apk_name }}"
+      - name: Build Release APK
+        run: flutter build apk --release -t ${{ matrix.entry }}
 
-      - name: Upload APK
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: bmt-${{ matrix.role.name }}-apk
-          path: release_apks/*.apk
+          name: ${{ matrix.artifact }}
+          path: build/app/outputs/flutter-apk/app-release.apk
