@@ -28,7 +28,7 @@ jobs:
             target: lib/main_transporter.dart
             apk_name: BookMyTrucks-Transporter.apk
           - name: Admin
-            app_label: Book My Trucks Admin Panel
+            app_label: Book My Trucmin Panel
             app_id: com.bookmytrucks.app.admin
             target: lib/main_admin.dart
             apk_name: BookMyTrucks-Admin-Panel.apk
