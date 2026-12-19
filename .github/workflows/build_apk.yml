@@ -92,6 +92,19 @@ jobs:
             fi
           fi
 
+      - name: Fix logo asset path if needed
+        run: |
+          set -e
+          mkdir -p assets/images
+          if [ ! -f "assets/images/bmt_logo.png" ]; then
+            FOUND_LOGO=$(find . -maxdepth 4 \( -iname "*logo*.png" -o -iname "*bmt*.png" \) | head -n 1 || true)
+            if [ -n "$FOUND_LOGO" ]; then
+              cp "$FOUND_LOGO" "assets/images/bmt_logo.png"
+            else
+              python3 -c 'p="pubspec.yaml"; t=open(p).read().replace("    - assets/images/bmt_logo.png\n", ""); open(p,"w").write(t)'
+            fi
+          fi
+
       - name: Set your logo as app icon
         run: |
           LOGO_PATH=""
