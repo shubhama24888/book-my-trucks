@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:permission_handler/permission_handler.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:permission_handler/permission_handler.dart' as ph;
+import 'package:shared_preferences/shared_preferences.dart' as sp;
 
 class BmtEntryGate extends StatefulWidget {
   final String roleLabel;
@@ -39,7 +39,7 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
       _firebaseReady = false;
     }
 
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await sp.SharedPreferences.getInstance();
     final done = prefs.getBool('bmt_otp_verified_${widget.roleLabel}') ?? false;
     final user = _firebaseReady ? FirebaseAuth.instance.currentUser : null;
 
@@ -163,10 +163,12 @@ class _BmtPermissionsScreenState extends State<BmtPermissionsScreen> {
 
   Future<void> _agree() async {
     setState(() => _busy = true);
-    await [
-      Permission.locationWhenInUse,
-      Permission.notification,
-    ].request();
+    try {
+      await [
+        ph.Permission.locationWhenInUse,
+        ph.Permission.notification,
+      ].request();
+    } catch (_) {}
     if (!mounted) return;
     setState(() => _busy = false);
     Navigator.pushReplacement(
@@ -236,7 +238,7 @@ class _BmtLanguageScreenState extends State<BmtLanguageScreen> {
   String _lang = 'hi';
 
   Future<void> _next() async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await sp.SharedPreferences.getInstance();
     await prefs.setString('bmt_lang', _lang);
     if (!mounted) return;
     Navigator.pushReplacement(
@@ -369,7 +371,7 @@ class _BmtOtpScreenState extends State<BmtOtpScreen> {
   }
 
   Future<void> _done() async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await sp.SharedPreferences.getInstance();
     await prefs.setBool('bmt_otp_verified_${widget.roleLabel}', true);
     if (!mounted) return;
     Navigator.pushAndRemoveUntil(
