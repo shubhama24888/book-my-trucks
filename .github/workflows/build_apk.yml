@@ -93,6 +93,29 @@ jobs:
 
           app_name = os.environ["APP_NAME"]
           app_id = os.environ["APP_ID"]
+          kotlin_ver = "1.9.24"
+
+          for s_path in glob.glob("android/settings.gradle*"):
+              with open(s_path, "r", encoding="utf-8") as f:
+                  s = f.read()
+              s = re.sub(
+                  r'(id\s*\(?["\']org\.jetbrains\.kotlin\.android["\']\)?\s*version\s*["\'])[^"\']+(["\'])',
+                  rf'\g<1>{kotlin_ver}\g<2>',
+                  s,
+              )
+              with open(s_path, "w", encoding="utf-8") as f:
+                  f.write(s)
+
+          for r_path in glob.glob("android/build.gradle*"):
+              with open(r_path, "r", encoding="utf-8") as f:
+                  r = f.read()
+              r = re.sub(
+                  r'(ext\.kotlin_version\s*=\s*["\'])[^"\']+(["\'])',
+                  rf'\g<1>{kotlin_ver}\g<2>',
+                  r,
+              )
+              with open(r_path, "w", encoding="utf-8") as f:
+                  f.write(r)
 
           manifest = "android/app/src/main/AndroidManifest.xml"
           if os.path.exists(manifest):
