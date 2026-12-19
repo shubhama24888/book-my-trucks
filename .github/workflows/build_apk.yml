@@ -70,13 +70,13 @@ jobs:
                   f.write(txt)
           PY
 
-      - name: Set Android app label, applicationId, and v2 embedding
+      - name: Set Android app label, applicationId, namespace, and v2 embedding
         env:
           APP_NAME: ${{ matrix.app_name }}
           APP_ID: ${{ matrix.app_id }}
         run: |
           python3 - <<'PY'
-          import os, re, glob
+          import os, re, glob, shutil
 
           app_name = os.environ["APP_NAME"]
           app_id = os.environ["APP_ID"]
@@ -109,21 +109,28 @@ jobs:
           for g_path in glob.glob("android/app/build.gradle*"):
               with open(g_path, "r", encoding="utf-8") as f:
                   g = f.read()
+              g = re.sub(r'namespace\s*=?\s*["\'][^"\']*["\']', f'namespace = "{app_id}"' if g_path.endswith(".kts") else f'namespace "{app_id}"', g)
+              if "namespace" not in g:
+                  if g_path.endswith(".kts"):
+                      g = g.replace("android {", f'android {{\n    namespace = "{app_id}"', 1)
+                  else:
+                      g = g.replace("android {", f'android {{\n    namespace "{app_id}"', 1)
               g = re.sub(r'applicationId\s*=\s*"[^"]*"', f'applicationId = "{app_id}"', g)
               g = re.sub(r'applicationId\s+"[^"]*"', f'applicationId "{app_id}"', g)
               with open(g_path, "w", encoding="utf-8") as f:
                   f.write(g)
 
-          activities = glob.glob("android/app/src/main/**/MainActivity.*", recursive=True)
-          if not activities:
-              kt_dir = "android/app/src/main/kotlin/com/bookmytrucks/app"
-              os.makedirs(kt_dir, exist_ok=True)
-              with open(os.path.join(kt_dir, "MainActivity.kt"), "w", encoding="utf-8") as f:
-                  f.write(
-                      "package com.bookmytrucks.app\n\n"
-                      "import io.flutter.embedding.android.FlutterActivity\n\n"
-                      "class MainActivity : FlutterActivity()\n"
-                  )
+          # Replace any old MainActivity files with clean v2 MainActivity.kt matching app_id
+          for old_act in glob.glob("android/app/src/main/**/MainActivity.*", recursive=True):
+              os.remove(old_act)
+          pkg_dir = os.path.join("android/app/src/main/kotlin", *app_id.split("."))
+          os.makedirs(pkg_dir, exist_ok=True)
+          with open(os.path.join(pkg_dir, "MainActivity.kt"), "w", encoding="utf-8") as f:
+              f.write(
+                  f"package {app_id}\n\n"
+                  "import io.flutter.embedding.android.FlutterActivity\n\n"
+                  "class MainActivity : FlutterActivity()\n"
+              )
           PY
 
       - name: Decode release keystore if present
@@ -140,8 +147,8 @@ jobs:
         run: |
           set -o pipefail
           flutter build apk --release -t ${{ matrix.entry }} 2>&1 | tee build_log.txt || {
-            echo "=== Matching v1/embedding lines ==="
-            grep -rnE "v1 embedding|PluginRegistry|FlutterActivity|flutterEmbedding" android/ pubspec.yaml || true
+            echo "=== Tail of build_log.txt ==="
+            tail -n 60 build_log.txt || true
             exit 1
           }
 
