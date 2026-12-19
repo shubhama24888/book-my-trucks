@@ -70,7 +70,7 @@ jobs:
                   f.write(txt)
           PY
 
-      - name: Set Android app label and applicationId
+      - name: Set Android app label, applicationId, and v2 embedding
         env:
           APP_NAME: ${{ matrix.app_name }}
           APP_ID: ${{ matrix.app_id }}
@@ -87,6 +87,14 @@ jobs:
                   txt = f.read()
               if 'android:label="' in txt:
                   txt = re.sub(r'android:label="[^"]*"', f'android:label="{app_name}"', txt, count=1)
+              txt = re.sub(
+                  r'<meta-data[^>]*android:name="flutterEmbedding"[^>]*android:value="1"[^>]*/?>\s*',
+                  '',
+                  txt,
+              )
+              if 'android:name="flutterEmbedding"' not in txt and '</application>' in txt:
+                  tag = '        <meta-data android:name="flutterEmbedding" android:value="2" />\n    '
+                  txt = txt.replace('</application>', tag + '</application>', 1)
               with open(manifest, "w", encoding="utf-8") as f:
                   f.write(txt)
 
