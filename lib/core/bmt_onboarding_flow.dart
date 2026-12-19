@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -45,7 +46,7 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
 
     if (!mounted) return;
     setState(() {
-      _verified = done && (_firebaseReady ? user != null : true);
+      _verified = done && (_firebaseReady ? user != null : false);
       _loading = false;
     });
   }
@@ -69,7 +70,7 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
   }
 }
 
-class BmtWhiteWelcomeScreen extends StatelessWidget {
+class BmtWhiteWelcomeScreen extends StatefulWidget {
   final String roleLabel;
   final Widget homeScreen;
   final bool firebaseReady;
@@ -82,59 +83,56 @@ class BmtWhiteWelcomeScreen extends StatelessWidget {
   });
 
   @override
+  State<BmtWhiteWelcomeScreen> createState() => _BmtWhiteWelcomeScreenState();
+}
+
+class _BmtWhiteWelcomeScreenState extends State<BmtWhiteWelcomeScreen> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer(const Duration(milliseconds: 2200), _goNext);
+  }
+
+  void _goNext() {
+    if (!mounted) return;
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder: (_) => BmtPermissionsScreen(
+          roleLabel: widget.roleLabel,
+          homeScreen: widget.homeScreen,
+          firebaseReady: widget.firebaseReady,
+        ),
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            children: [
-              const Spacer(),
-              Image.asset(
-                'assets/images/bmt_logo.png',
-                height: 160,
-                fit: BoxFit.contain,
-                errorBuilder: (_, __, ___) => const Icon(
-                  Icons.local_shipping,
-                  size: 96,
-                  color: Color(0xFF2D1B4E),
-                ),
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Image.asset(
+              'assets/images/bmt_logo.png',
+              height: 200,
+              fit: BoxFit.contain,
+              errorBuilder: (_, __, ___) => const Icon(
+                Icons.local_shipping,
+                size: 96,
+                color: Color(0xFF2D1B4E),
               ),
-              const SizedBox(height: 16),
-              Text(
-                'Book My Trucks • $roleLabel',
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF1A1A1A),
-                ),
-              ),
-              const Spacer(),
-              SizedBox(
-                width: double.infinity,
-                height: 50,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2D1B4E),
-                    foregroundColor: Colors.white,
-                  ),
-                  onPressed: () {
-                    Navigator.pushReplacement(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => BmtPermissionsScreen(
-                          roleLabel: roleLabel,
-                          homeScreen: homeScreen,
-                          firebaseReady: firebaseReady,
-                        ),
-                      ),
-                    );
-                  },
-                  child: const Text('Continue'),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -311,21 +309,24 @@ class _BmtOtpScreenState extends State<BmtOtpScreen> {
   String? _err;
 
   Future<void> _sendOtp() async {
-    final raw = _phone.text.trim();
+    final raw = _phone.text.trim().replaceAll(RegExp(r'\D'), '');
     if (raw.length < 10) {
-      setState(() => _err = '10 अंकों का नंबर डालें');
+      setState(() => _err = '10 अंकों का मोबाइल नंबर डालें');
       return;
     }
     if (!widget.firebaseReady) {
-      await _done();
+      setState(() {
+        _err = 'Firebase तैयार नहीं है। google-services.json और SHA चेक करें।';
+      });
       return;
     }
     setState(() {
       _busy = true;
       _err = null;
     });
+    final phone = raw.length == 10 ? '+91$raw' : '+$raw';
     await FirebaseAuth.instance.verifyPhoneNumber(
-      phoneNumber: raw.startsWith('+') ? raw : '+91$raw',
+      phoneNumber: phone,
       verificationCompleted: (cred) async {
         await FirebaseAuth.instance.signInWithCredential(cred);
         await _done();
