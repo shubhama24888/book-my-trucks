@@ -115,23 +115,61 @@ class _BmtWhiteWelcomeScreenState extends State<BmtWhiteWelcomeScreen> {
     super.dispose();
   }
 
+  String _roleSubtitle() {
+    final r = widget.roleLabel.trim().toLowerCase();
+    if (r == 'user' || r == 'customer') return '';
+    if (r == 'driver') return 'Driver';
+    if (r == 'transporter') return 'Transporter';
+    if (r == 'admin' || r == 'admin panel') return 'Admin';
+    return widget.roleLabel;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final subtitle = _roleSubtitle();
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
         child: Center(
           child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Image.asset(
-              'assets/images/bmt_logo.png',
-              height: 200,
-              fit: BoxFit.contain,
-              errorBuilder: (_, __, ___) => const Icon(
-                Icons.local_shipping,
-                size: 96,
-                color: Color(0xFF2D1B4E),
-              ),
+            padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxHeight: 260,
+                    maxWidth: 340,
+                  ),
+                  child: Image.asset(
+                    'assets/images/bmt_logo.png',
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, __, ___) => const Icon(
+                      Icons.local_shipping,
+                      size: 120,
+                      color: Color(0xFF2D1B4E),
+                    ),
+                  ),
+                ),
+                if (subtitle.isNotEmpty) ...[
+                  const SizedBox(height: 22),
+                  Container(
+                    width: 140,
+                    height: 1.5,
+                    color: const Color(0xFF2D1B4E).withOpacity(0.35),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.4,
+                      color: Color(0xFF2D1B4E),
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
         ),
