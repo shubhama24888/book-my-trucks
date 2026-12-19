@@ -87,16 +87,26 @@ jobs:
                   txt = f.read()
               if 'android:label="' in txt:
                   txt = re.sub(r'android:label="[^"]*"', f'android:label="{app_name}"', txt, count=1)
+              txt = re.sub(r'io\.flutter\.app\.FlutterApplication', 'android.app.Application', txt)
               txt = re.sub(
-                  r'<meta-data[^>]*android:name="flutterEmbedding"[^>]*android:value="1"[^>]*/?>\s*',
+                  r'<meta-data\b[^>]*android:name=["\']flutterEmbedding["\'][^>]*>.*?</meta-data>\s*',
                   '',
                   txt,
+                  flags=re.S,
               )
-              if 'android:name="flutterEmbedding"' not in txt and '</application>' in txt:
+              txt = re.sub(
+                  r'<meta-data\b[^>]*android:name=["\']flutterEmbedding["\'][^>]*/?>\s*',
+                  '',
+                  txt,
+                  flags=re.S,
+              )
+              if '</application>' in txt:
                   tag = '        <meta-data android:name="flutterEmbedding" android:value="2" />\n    '
                   txt = txt.replace('</application>', tag + '</application>', 1)
               with open(manifest, "w", encoding="utf-8") as f:
                   f.write(txt)
+              print("=== AndroidManifest.xml ===")
+              print(txt)
 
           for g_path in glob.glob("android/app/build.gradle*"):
               with open(g_path, "r", encoding="utf-8") as f:
@@ -106,18 +116,36 @@ jobs:
               with open(g_path, "w", encoding="utf-8") as f:
                   f.write(g)
 
-          # Migrate MainActivity.kt / MainActivity.java to Flutter v2 embedding
-          for kt_path in glob.glob("android/app/src/main/**/MainActivity.kt", recursive=True):
-              pkg_match = re.search(r'^\s*package\s+([^\s;]+)', open(kt_path, encoding="utf-8").read(), re.M)
-              pkg = pkg_match.group(1) if pkg_match else "com.bookmytrucks.app"
-              with open(kt_path, "w", encoding="utf-8") as f:
-                  f.write(f"package {pkg}\n\nimport io.flutter.embedding.android.FlutterActivity\n\nclass MainActivity : FlutterActivity()\n")
-
-          for java_path in glob.glob("android/app/src/main/**/MainActivity.java", recursive=True):
-              pkg_match = re.search(r'^\s*package\s+([^;]+);', open(java_path, encoding="utf-8").read(), re.M)
-              pkg = pkg_match.group(1).strip() if pkg_match else "com.bookmytrucks.app"
-              with open(java_path, "w", encoding="utf-8") as f:
-                  f.write(f"package {pkg};\n\nimport io.flutter.embedding.android.FlutterActivity;\n\npublic class MainActivity extends FlutterActivity {{\n}}\n")
+          activities = glob.glob("android/app/src/main/**/MainActivity.*", recursive=True)
+          if not activities:
+              kt_dir = "android/app/src/main/kotlin/com/bookmytrucks/app"
+              os.makedirs(kt_dir, exist_ok=True)
+              with open(os.path.join(kt_dir, "MainActivity.kt"), "w", encoding="utf-8") as f:
+                  f.write(
+                      "package com.bookmytrucks.app\n\n"
+                      "import io.flutter.embedding.android.FlutterActivity\n\n"
+                      "class MainActivity : FlutterActivity()\n"
+                  )
+          else:
+              for path in activities:
+                  if path.endswith(".kt"):
+                      pkg_match = re.search(r'^\s*package\s+([^\s;]+)', open(path, encoding="utf-8").read(), re.M)
+                      pkg = pkg_match.group(1) if pkg_match else "com.bookmytrucks.app"
+                      with open(path, "w", encoding="utf-8") as f:
+                          f.write(
+                              f"package {pkg}\n\n"
+                              "import io.flutter.embedding.android.FlutterActivity\n\n"
+                              "class MainActivity : FlutterActivity()\n"
+                          )
+                  elif path.endswith(".java"):
+                      pkg_match = re.search(r'^\s*package\s+([^;]+);', open(path, encoding="utf-8").read(), re.M)
+                      pkg = pkg_match.group(1).strip() if pkg_match else "com.bookmytrucks.app"
+                      with open(path, "w", encoding="utf-8") as f:
+                          f.write(
+                              f"package {pkg};\n\n"
+                              "import io.flutter.embedding.android.FlutterActivity;\n\n"
+                              "public class MainActivity extends FlutterActivity {\n}\n"
+                          )
           PY
 
       - name: Decode release keystore if present
