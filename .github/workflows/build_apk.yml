@@ -49,44 +49,58 @@ jobs:
           flutter-version: '3.24.0'
           channel: stable
 
-      - name: Fix logo asset path in pubspec
+      - name: Verify logo asset
         run: |
-          if [ ! -f assets/images/bmt_logo.png ]; then
-            echo "Missing assets/images/bmt_logo.png"
-            exit 1
-          fi
+          ls -la assets/images/
+          test -f assets/images/bmt_logo.png
+
+      - name: Ensure logo asset in pubspec.yaml
+        run: |
           python3 - <<'PY'
           p = "pubspec.yaml"
-          txt = open(p, encoding="utf-8").read()
+          with open(p, "r", encoding="utf-8") as f:
+              txt = f.read()
+          entry = "    - assets/images/bmt_logo.png"
           if "assets/images/bmt_logo.png" not in txt:
-              if "assets:" in txt:
-                  txt = txt.replace("assets:\n", "assets:\n    - assets/images/bmt_logo.png\n", 1)
-              else:
-                  txt += "\nflutter:\n  assets:\n    - assets/images/bmt_logo.png\n"
-              open(p, "w", encoding="utf-8").write(txt)
+              if "  assets:\n" in txt:
+                  txt = txt.replace("  assets:\n", "  assets:\n" + entry + "\n", 1)
+              elif "assets:\n" in txt:
+                  txt = txt.replace("assets:\n", "assets:\n" + entry + "\n", 1)
+              with open(p, "w", encoding="utf-8") as f:
+                  f.write(txt)
           PY
 
       - name: Set Android app label and applicationId
+        env:
+          APP_NAME: ${{ matrix.app_name }}
+          APP_ID: ${{ matrix.app_id }}
         run: |
-          MANIFEST="android/app/src/main/AndroidManifest.xml"
-          GRADLE="android/app/build.gradle"
-          [ -f "$GRADLE" ] || GRADLE="android/app/build.gradle.kts"
-          python3 - <<PY
-          import re
-          m_path = "${MANIFEST}"
-          txt = open(m_path, encoding="utf-8").read()
-          txt = re.sub(r'android:label="[^"]*"', 'android:label="${{ matrix.app_name }}"', txt, count=1)
-          open(m_path, "w", encoding="utf-8").write(txt)
+          python3 - <<'PY'
+          import os, re, glob
 
-          g_path = "${GRADLE}"
-          g = open(g_path, encoding="utf-8").read()
-          g = re.sub(r'applicationId\s*=?\s*"[^"]*"', 'applicationId = "${{ matrix.app_id }}"', g)
-          g = re.sub(r'applicationId\s+"[^"]*"', 'applicationId "${{ matrix.app_id }}"', g)
-          open(g_path, "w", encoding="utf-8").write(g)
+          app_name = os.environ["APP_NAME"]
+          app_id = os.environ["APP_ID"]
+
+          manifest = "android/app/src/main/AndroidManifest.xml"
+          if os.path.exists(manifest):
+              with open(manifest, "r", encoding="utf-8") as f:
+                  txt = f.read()
+              if 'android:label="' in txt:
+                  txt = re.sub(r'android:label="[^"]*"', f'android:label="{app_name}"', txt, count=1)
+              with open(manifest, "w", encoding="utf-8") as f:
+                  f.write(txt)
+
+          for g_path in glob.glob("android/app/build.gradle*"):
+              with open(g_path, "r", encoding="utf-8") as f:
+                  g = f.read()
+              g = re.sub(r'applicationId\s*=\s*"[^"]*"', f'applicationId = "{app_id}"', g)
+              g = re.sub(r'applicationId\s+"[^"]*"', f'applicationId "{app_id}"', g)
+              with open(g_path, "w", encoding="utf-8") as f:
+                  f.write(g)
           PY
 
       - name: Decode release keystore if present
-        if: env.BMT_KEYSTORE_BASE64 != ''
+        if: secrets.BMT_KEYSTORE_BASE64 != ''
         env:
           BMT_KEYSTORE_BASE64: ${{ secrets.BMT_KEYSTORE_BASE64 }}
         run: |
