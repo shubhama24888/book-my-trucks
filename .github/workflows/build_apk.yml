@@ -83,7 +83,7 @@ jobs:
                   f.write(txt)
           PY
 
-      - name: Set Android app label, applicationId, namespace, and v2 embedding
+      - name: Set Android app label, applicationId, minSdk 23, namespace, and v2 embedding
         env:
           APP_NAME: ${{ matrix.app_name }}
           APP_ID: ${{ matrix.app_id }}
@@ -152,6 +152,9 @@ jobs:
               )
               g = re.sub(r'applicationId\s*=\s*"[^"]*"', f'applicationId = "{app_id}"', g)
               g = re.sub(r'applicationId\s+"[^"]*"', f'applicationId "{app_id}"', g)
+              g = re.sub(r'minSdkVersion\s+\d+', 'minSdkVersion 23', g)
+              g = re.sub(r'minSdk\s*=?\s*\d+', 'minSdk = 23' if g_path.endswith(".kts") else 'minSdk 23', g)
+              g = re.sub(r'flutter\.minSdkVersion', '23', g)
               with open(g_path, "w", encoding="utf-8") as f:
                   f.write(g)
 
