@@ -100,7 +100,7 @@ jobs:
           PY
 
       - name: Decode release keystore if present
-        if: secrets.BMT_KEYSTORE_BASE64 != ''
+        if: env.BMT_KEYSTORE_BASE64 != ''
         env:
           BMT_KEYSTORE_BASE64: ${{ secrets.BMT_KEYSTORE_BASE64 }}
         run: |
