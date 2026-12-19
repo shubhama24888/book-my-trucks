@@ -105,6 +105,19 @@ jobs:
               g = re.sub(r'applicationId\s+"[^"]*"', f'applicationId "{app_id}"', g)
               with open(g_path, "w", encoding="utf-8") as f:
                   f.write(g)
+
+          # Migrate MainActivity.kt / MainActivity.java to Flutter v2 embedding
+          for kt_path in glob.glob("android/app/src/main/**/MainActivity.kt", recursive=True):
+              pkg_match = re.search(r'^\s*package\s+([^\s;]+)', open(kt_path, encoding="utf-8").read(), re.M)
+              pkg = pkg_match.group(1) if pkg_match else "com.bookmytrucks.app"
+              with open(kt_path, "w", encoding="utf-8") as f:
+                  f.write(f"package {pkg}\n\nimport io.flutter.embedding.android.FlutterActivity\n\nclass MainActivity : FlutterActivity()\n")
+
+          for java_path in glob.glob("android/app/src/main/**/MainActivity.java", recursive=True):
+              pkg_match = re.search(r'^\s*package\s+([^;]+);', open(java_path, encoding="utf-8").read(), re.M)
+              pkg = pkg_match.group(1).strip() if pkg_match else "com.bookmytrucks.app"
+              with open(java_path, "w", encoding="utf-8") as f:
+                  f.write(f"package {pkg};\n\nimport io.flutter.embedding.android.FlutterActivity;\n\npublic class MainActivity extends FlutterActivity {{\n}}\n")
           PY
 
       - name: Decode release keystore if present
