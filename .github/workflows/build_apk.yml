@@ -105,8 +105,6 @@ jobs:
                   txt = txt.replace('</application>', tag + '</application>', 1)
               with open(manifest, "w", encoding="utf-8") as f:
                   f.write(txt)
-              print("=== AndroidManifest.xml ===")
-              print(txt)
 
           for g_path in glob.glob("android/app/build.gradle*"):
               with open(g_path, "r", encoding="utf-8") as f:
@@ -126,26 +124,6 @@ jobs:
                       "import io.flutter.embedding.android.FlutterActivity\n\n"
                       "class MainActivity : FlutterActivity()\n"
                   )
-          else:
-              for path in activities:
-                  if path.endswith(".kt"):
-                      pkg_match = re.search(r'^\s*package\s+([^\s;]+)', open(path, encoding="utf-8").read(), re.M)
-                      pkg = pkg_match.group(1) if pkg_match else "com.bookmytrucks.app"
-                      with open(path, "w", encoding="utf-8") as f:
-                          f.write(
-                              f"package {pkg}\n\n"
-                              "import io.flutter.embedding.android.FlutterActivity\n\n"
-                              "class MainActivity : FlutterActivity()\n"
-                          )
-                  elif path.endswith(".java"):
-                      pkg_match = re.search(r'^\s*package\s+([^;]+);', open(path, encoding="utf-8").read(), re.M)
-                      pkg = pkg_match.group(1).strip() if pkg_match else "com.bookmytrucks.app"
-                      with open(path, "w", encoding="utf-8") as f:
-                          f.write(
-                              f"package {pkg};\n\n"
-                              "import io.flutter.embedding.android.FlutterActivity;\n\n"
-                              "public class MainActivity extends FlutterActivity {\n}\n"
-                          )
           PY
 
       - name: Decode release keystore if present
@@ -159,7 +137,13 @@ jobs:
         run: flutter pub get
 
       - name: Build Release APK
-        run: flutter build apk --release -t ${{ matrix.entry }}
+        run: |
+          set -o pipefail
+          flutter build apk --release -t ${{ matrix.entry }} 2>&1 | tee build_log.txt || {
+            echo "=== Matching v1/embedding lines ==="
+            grep -rnE "v1 embedding|PluginRegistry|FlutterActivity|flutterEmbedding" android/ pubspec.yaml || true
+            exit 1
+          }
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
