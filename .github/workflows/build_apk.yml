@@ -198,7 +198,7 @@ jobs:
               )
           PY
 
-      -       - name: Decode release keystore and print SHA fingerprints
+      - name: Decode release keystore and print SHA fingerprints
         if: secrets.KEYSTORE_BASE64 != ''
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
