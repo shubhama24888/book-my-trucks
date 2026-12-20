@@ -35,14 +35,21 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
       if (Firebase.apps.isEmpty) {
         await Firebase.initializeApp();
       }
-      _firebaseReady = true;
+      _firebaseReady = Firebase.apps.isNotEmpty;
     } catch (_) {
-      _firebaseReady = false;
+      _firebaseReady = Firebase.apps.isNotEmpty;
     }
 
     final prefs = await sp.SharedPreferences.getInstance();
     final done = prefs.getBool('bmt_otp_verified_${widget.roleLabel}') ?? false;
-    final user = _firebaseReady ? FirebaseAuth.instance.currentUser : null;
+    User? user;
+    if (_firebaseReady) {
+      try {
+        user = FirebaseAuth.instance.currentUser;
+      } catch (_) {
+        user = null;
+      }
+    }
 
     if (!mounted) return;
     setState(() {
@@ -352,39 +359,56 @@ class _BmtOtpScreenState extends State<BmtOtpScreen> {
       setState(() => _err = '10 अंकों का मोबाइल नंबर डालें');
       return;
     }
-    if (!widget.firebaseReady) {
-      setState(() {
-        _err = 'Firebase तैयार नहीं है। google-services.json और SHA चेक करें।';
-      });
-      return;
-    }
+
     setState(() {
       _busy = true;
       _err = null;
     });
+
+    try {
+      if (Firebase.apps.isEmpty) {
+        await Firebase.initializeApp();
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _err = 'Firebase init error: $e';
+      });
+      return;
+    }
+
     final phone = raw.length == 10 ? '+91$raw' : '+$raw';
-    await FirebaseAuth.instance.verifyPhoneNumber(
-      phoneNumber: phone,
-      verificationCompleted: (cred) async {
-        await FirebaseAuth.instance.signInWithCredential(cred);
-        await _done();
-      },
-      verificationFailed: (e) {
-        if (!mounted) return;
-        setState(() {
-          _busy = false;
-          _err = e.message ?? 'OTP भेजने में समस्या';
-        });
-      },
-      codeSent: (id, _) {
-        if (!mounted) return;
-        setState(() {
-          _verId = id;
-          _busy = false;
-        });
-      },
-      codeAutoRetrievalTimeout: (id) => _verId = id,
-    );
+    try {
+      await FirebaseAuth.instance.verifyPhoneNumber(
+        phoneNumber: phone,
+        verificationCompleted: (cred) async {
+          await FirebaseAuth.instance.signInWithCredential(cred);
+          await _done();
+        },
+        verificationFailed: (e) {
+          if (!mounted) return;
+          setState(() {
+            _busy = false;
+            _err = e.message ?? 'OTP भेजने में समस्या (${e.code})';
+          });
+        },
+        codeSent: (id, _) {
+          if (!mounted) return;
+          setState(() {
+            _verId = id;
+            _busy = false;
+          });
+        },
+        codeAutoRetrievalTimeout: (id) => _verId = id,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _err = 'OTP error: $e';
+      });
+    }
   }
 
   Future<void> _verifyOtp() async {
