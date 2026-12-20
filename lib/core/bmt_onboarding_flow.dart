@@ -37,7 +37,22 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
       }
       _firebaseReady = Firebase.apps.isNotEmpty;
     } catch (_) {
-      _firebaseReady = Firebase.apps.isNotEmpty;
+      try {
+        if (Firebase.apps.isEmpty) {
+          await Firebase.initializeApp(
+            options: const FirebaseOptions(
+              apiKey: 'AIzaSyAwC6827U5zLco9XrH6RyRN5D8BdJ4mjh8',
+              appId: '1:911972950997:android:f2dd90ac61efabd18d535c',
+              messagingSenderId: '911972950997',
+              projectId: 'book-my-trucks',
+              storageBucket: 'book-my-trucks.firebasestorage.app',
+            ),
+          );
+        }
+        _firebaseReady = Firebase.apps.isNotEmpty;
+      } catch (_) {
+        _firebaseReady = false;
+      }
     }
 
     final prefs = await sp.SharedPreferences.getInstance();
@@ -369,13 +384,27 @@ class _BmtOtpScreenState extends State<BmtOtpScreen> {
       if (Firebase.apps.isEmpty) {
         await Firebase.initializeApp();
       }
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _busy = false;
-        _err = 'Firebase init error: $e';
-      });
-      return;
+    } catch (_) {
+      try {
+        if (Firebase.apps.isEmpty) {
+          await Firebase.initializeApp(
+            options: const FirebaseOptions(
+              apiKey: 'AIzaSyAwC6827U5zLco9XrH6RyRN5D8BdJ4mjh8',
+              appId: '1:911972950997:android:f2dd90ac61efabd18d535c',
+              messagingSenderId: '911972950997',
+              projectId: 'book-my-trucks',
+              storageBucket: 'book-my-trucks.firebasestorage.app',
+            ),
+          );
+        }
+      } catch (e) {
+        if (!mounted) return;
+        setState(() {
+          _busy = false;
+          _err = 'Firebase init error: $e';
+        });
+        return;
+      }
     }
 
     final phone = raw.length == 10 ? '+91$raw' : '+$raw';
