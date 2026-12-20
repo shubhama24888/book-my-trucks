@@ -1,10 +1,20 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'core/bmt_onboarding_flow.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  try {
+    if (Firebase.apps.isEmpty) {
+      await Firebase.initializeApp();
+    }
+  } catch (_) {
+    // अगर Firebase init में दिक्कत आए तो BmtEntryGate अपना fallback/चेक संभालेगा
+  }
+
   runZonedGuarded(() {
-    WidgetsFlutterBinding.ensureInitialized();
     runApp(const BookMyTrucksCustomerApp());
   }, (_, __) {});
 }
@@ -71,7 +81,7 @@ class BmtRoleHomeScreen extends StatelessWidget {
               title,
               style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Text(subtitle),
           ],
         ),
