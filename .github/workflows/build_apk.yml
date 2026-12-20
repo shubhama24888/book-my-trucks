@@ -62,6 +62,14 @@ jobs:
             cp /tmp/google-services.json android/app/google-services.json
           fi
 
+      - name: Check google-services.json exists
+        run: |
+          if [ ! -f android/app/google-services.json ]; then
+            echo "ERROR: android/app/google-services.json नहीं मिली!"
+            exit 1
+          fi
+          echo "google-services.json मिल गई है।"
+
       - name: Verify logo asset
         run: |
           ls -la assets/images/
@@ -83,7 +91,7 @@ jobs:
                   f.write(txt)
           PY
 
-      - name: Set Android app label, applicationId, minSdk 23, namespace, and v2 embedding
+      - name: Set Android app label, applicationId, minSdk 23, Kotlin, Google Services, and v2 embedding
         env:
           APP_NAME: ${{ matrix.app_name }}
           APP_ID: ${{ matrix.app_id }}
@@ -103,6 +111,14 @@ jobs:
                   rf'\g<1>{kotlin_ver}\g<2>',
                   s,
               )
+              if "com.google.gms.google-services" not in s and "plugins {" in s:
+                  s = s.replace(
+                      "plugins {",
+                      'plugins {\n    id "com.google.gms.google-services" version "4.4.2" apply false'
+                      if not s_path.endswith(".kts")
+                      else 'plugins {\n    id("com.google.gms.google-services") version "4.4.2" apply false',
+                      1,
+                  )
               with open(s_path, "w", encoding="utf-8") as f:
                   f.write(s)
 
@@ -114,6 +130,12 @@ jobs:
                   rf'\g<1>{kotlin_ver}\g<2>',
                   r,
               )
+              if "com.google.gms:google-services" not in r and "dependencies {" in r:
+                  r = r.replace(
+                      "dependencies {",
+                      'dependencies {\n        classpath "com.google.gms:google-services:4.4.2"',
+                      1,
+                  )
               with open(r_path, "w", encoding="utf-8") as f:
                   f.write(r)
 
@@ -155,6 +177,17 @@ jobs:
               g = re.sub(r'minSdkVersion\s+\d+', 'minSdkVersion 23', g)
               g = re.sub(r'minSdk\s*=?\s*\d+', 'minSdk = 23' if g_path.endswith(".kts") else 'minSdk 23', g)
               g = re.sub(r'flutter\.minSdkVersion', '23', g)
+              if "com.google.gms.google-services" not in g:
+                  if "plugins {" in g:
+                      g = g.replace(
+                          "plugins {",
+                          'plugins {\n    id("com.google.gms.google-services")'
+                          if g_path.endswith(".kts")
+                          else 'plugins {\n    id "com.google.gms.google-services"',
+                          1,
+                      )
+                  else:
+                      g += '\napply plugin: "com.google.gms.google-services"\n'
               with open(g_path, "w", encoding="utf-8") as f:
                   f.write(g)
 
