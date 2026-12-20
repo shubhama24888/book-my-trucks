@@ -177,16 +177,11 @@ jobs:
               g = re.sub(r'minSdkVersion\s+\d+', 'minSdkVersion 23', g)
               g = re.sub(r'minSdk\s*=?\s*\d+', 'minSdk = 23' if g_path.endswith(".kts") else 'minSdk 23', g)
               g = re.sub(r'flutter\.minSdkVersion', '23', g)
-              if "com.google.gms.google-services" not in g:
-                  if "plugins {" in g:
-                      g = g.replace(
-                          "plugins {",
-                          'plugins {\n    id("com.google.gms.google-services")'
-                          if g_path.endswith(".kts")
-                          else 'plugins {\n    id "com.google.gms.google-services"',
-                          1,
-                      )
-                  else:
+              if g_path.endswith(".kts"):
+                  if 'id("com.google.gms.google-services")' not in g:
+                      g += '\napply(plugin = "com.google.gms.google-services")\n'
+              else:
+                  if 'com.google.gms.google-services' not in g:
                       g += '\napply plugin: "com.google.gms.google-services"\n'
               with open(g_path, "w", encoding="utf-8") as f:
                   f.write(g)
@@ -234,6 +229,10 @@ jobs:
             tail -n 60 build_log.txt || true
             exit 1
           }
+
+      - name: Verify generated google-services resources
+        run: |
+          find android/app/build/generated -name "*google*services*" -o -name "values.xml" 2>/dev/null | head -n 30 || true
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
