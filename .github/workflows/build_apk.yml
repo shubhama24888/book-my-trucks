@@ -198,7 +198,7 @@ jobs:
               )
           PY
 
-      -       - name: Decode release keystore and print SHA fingerprints
+      - name: Decode release keystore and print SHA fingerprints
         if: env.KEYSTORE_BASE64 != ''
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -211,7 +211,6 @@ jobs:
             -keystore android/app/bmt-release-key.jks \
             -storepass "$STORE_PASSWORD" \
             -alias "$KEY_ALIAS" | grep -E "SHA1:|SHA256:" || true
-
 
       - name: Install dependencies
         run: flutter pub get
