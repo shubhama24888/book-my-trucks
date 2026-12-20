@@ -7,9 +7,66 @@
   "client": [
     {
       "client_info": {
+        "mobilesdk_app_id": "1:911972950997:android:3f72f3ef6c6145608d535c",
+        "android_client_info": {
+          "package_name": "com.bookmytrucks.app.admin"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAwC6827U5zLco9XrH6RyRN5D8BdJ4mjh8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
         "mobilesdk_app_id": "1:911972950997:android:f2dd90ac61efabd18d535c",
         "android_client_info": {
           "package_name": "com.bookmytrucks.app.customer"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAwC6827U5zLco9XrH6RyRN5D8BdJ4mjh8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:911972950997:android:268dfa4c32c1203e8d535c",
+        "android_client_info": {
+          "package_name": "com.bookmytrucks.app.driver"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAwC6827U5zLco9XrH6RyRN5D8BdJ4mjh8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:911972950997:android:85387dbb9aedc9898d535c",
+        "android_client_info": {
+          "package_name": "com.bookmytrucks.app.transporter"
         }
       },
       "oauth_client": [],
