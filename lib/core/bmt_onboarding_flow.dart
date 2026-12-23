@@ -7,7 +7,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:permission_handler/permission_handler.dart' as ph;
 import 'package:shared_preferences/shared_preferences.dart' as sp;
 
-const SystemUiOverlayStyle _bmtLightStatusOverlay = SystemUiOverlaySt
+const SystemUiOverlayStyle _bmtLightStatusOverlay = SystemUiOverlayStyle(
   statusBarColor: Colors.transparent,
   systemNavigationBarColor: Colors.white,
   statusBarIconBrightness: Brightness.dark,
