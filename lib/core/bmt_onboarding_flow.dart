@@ -45,7 +45,7 @@ class BmtProfileStore {
     }
   }
 
-  static Future> getProfile(String roleLabel) async {
+  static Future getProfile(String roleLabel) async {
     final prefs = await sp.SharedPreferences.getInstance();
     return {
       'name': prefs.getString('bmt_user_name_$roleLabel') ?? '',
