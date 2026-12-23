@@ -212,14 +212,14 @@ jobs:
             -storepass "$STORE_PASSWORD" \
             -alias "$KEY_ALIAS" | grep -E "SHA1:|SHA256:" || true
 
-      - name: Apply white onboarding UI, dark status bar, and top logo only
+      - name: Safe UI polish for white onboarding and dark status bar
         run: |
           python3 - <<'PY'
           import glob, re
 
           overlay_call = (
               "SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle("
-              "statusBarColor: Colors.white, "
+              "statusBarColor: Color(0xFFFFFFFF), "
               "statusBarIconBrightness: Brightness.dark, "
               "statusBarBrightness: Brightness.light))"
           )
@@ -229,31 +229,15 @@ jobs:
                   src = f.read()
               orig = src
 
-              # Status bar को white background + dark icons पर सेट करें
-              src = re.sub(r'SystemChrome\.setSystemUIOverlayStyle\([^)]*\)', overlay_call, src)
+              if "SystemChrome.setSystemUIOverlayStyle(" in src:
+                  src = re.sub(r'SystemChrome\.setSystemUIOverlayStyle\([^)]*\)', overlay_call, src)
 
-              # Onboarding / Welcome स्क्रीन में AppBar हटाकर सफ़ेद बैकग्राउंड करें
               if any(k in src for k in [
                   "Book My Trucks Admin Panel",
                   "Book My Trucks Driver",
                   "Book My Trucks Transporter",
                   "Book My Trucks User",
-                  "Admin Control Panel",
-                  "Driver Duty Console",
-                  "Transporter Fleet & Verification",
               ]):
-                  src = re.sub(
-                      r'appBar\s*:\s*AppBar\([\s\S]*?\),\s*',
-                      '',
-                      src,
-                  )
-                  src = re.sub(
-                      r'Scaffold\s*\(',
-                      'Scaffold(backgroundColor: Colors.white, ',
-                      src,
-                      count=1,
-                  )
-                  # Role title text को खाली/छिपा कर केवल लोगो रहने दें
                   for label in [
                       "Book My Trucks Admin Panel",
                       "Book My Trucks Driver",
@@ -261,16 +245,6 @@ jobs:
                       "Book My Trucks User",
                   ]:
                       src = src.replace(f'"{label}"', '""').replace(f"'{label}'", "''")
-
-                  if "package:flutter/services.dart" not in src:
-                      src = "import 'package:flutter/services.dart';\n" + src
-                  if overlay_call not in src:
-                      src = re.sub(
-                          r'(Widget\s+build\s*\(BuildContext\s+context\)\s*\{)',
-                          r'\1\n    ' + overlay_call + ';',
-                          src,
-                          count=1,
-                      )
 
               if src != orig:
                   with open(path, "w", encoding="utf-8") as f:
