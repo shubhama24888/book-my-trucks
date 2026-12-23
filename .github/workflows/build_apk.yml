@@ -81,12 +81,21 @@ jobs:
           p = "pubspec.yaml"
           with open(p, "r", encoding="utf-8") as f:
               txt = f.read()
-          entry = "    - assets/images/bmt_logo.png"
-          if "assets/images/bmt_logo.png" not in txt:
-              if "  assets:\n" in txt:
-                  txt = txt.replace("  assets:\n", "  assets:\n" + entry + "\n", 1)
-              elif "assets:\n" in txt:
-                  txt = txt.replace("assets:\n", "assets:\n" + entry + "\n", 1)
+          entries = [
+              "    - assets/images/bmt_logo.png",
+              "    - assets/images/bmt_my_icon.png",
+          ]
+          changed = False
+          for entry in entries:
+              asset_path = entry.strip().lstrip("- ").strip()
+              if asset_path not in txt:
+                  if "  assets:\n" in txt:
+                      txt = txt.replace("  assets:\n", "  assets:\n" + entry + "\n", 1)
+                      changed = True
+                  elif "assets:\n" in txt:
+                      txt = txt.replace("assets:\n", "assets:\n" + entry + "\n", 1)
+                      changed = True
+          if changed:
               with open(p, "w", encoding="utf-8") as f:
                   f.write(txt)
           PY
@@ -215,16 +224,24 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Generate launcher icons from bmt_logo.png
+      - name: Generate launcher icons from my logo
         run: |
+          ICON_PATH="assets/images/bmt_logo.png"
+          for candidate in "assets/images/bmt_my_icon.png" "assets/images/my_icon.png" "assets/images/app_icon.png"; do
+            if [ -f "$candidate" ]; then
+              ICON_PATH="$candidate"
+              break
+            fi
+          done
+          echo "Using launcher icon: $ICON_PATH"
           flutter pub add --dev flutter_launcher_icons
-          cat <<'EOF' > flutter_launcher_icons.yaml
+          cat <<EOF > flutter_launcher_icons.yaml
           flutter_launcher_icons:
             android: true
             ios: false
-            image_path: "assets/images/bmt_logo.png"
+            image_path: "${ICON_PATH}"
             adaptive_icon_background: "#FFFFFF"
-            adaptive_icon_foreground: "assets/images/bmt_logo.png"
+            adaptive_icon_foreground: "${ICON_PATH}"
           EOF
           dart run flutter_launcher_icons -f flutter_launcher_icons.yaml
 
