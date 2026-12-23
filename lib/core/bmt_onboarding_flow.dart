@@ -1,9 +1,18 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:permission_handler/permission_handler.dart' as ph;
 import 'package:shared_preferences/shared_preferences.dart' as sp;
+
+const SystemUiOverlayStyle _bmtLightStatusOverlay = SystemUiOverlayStyle(
+  statusBarColor: Colors.transparent,
+  systemNavigationBarColor: Colors.white,
+  statusBarIconBrightness: Brightness.dark,
+  statusBarBrightness: Brightness.light,
+  systemNavigationBarIconBrightness: Brightness.dark,
+);
 
 class BmtEntryGate extends StatefulWidget {
   final String roleLabel;
@@ -27,6 +36,7 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
   @override
   void initState() {
     super.initState();
+    SystemChrome.setSystemUIOverlayStyle(_bmtLightStatusOverlay);
     _initAndCheck();
   }
 
@@ -75,19 +85,27 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
 
   @override
   Widget build(BuildContext context) {
+    Widget child;
     if (_loading) {
-      return const Scaffold(
+      child = const Scaffold(
         backgroundColor: Colors.white,
-        body: Center(child: CircularProgressIndicator()),
+        body: Center(
+          child: CircularProgressIndicator(color: Color(0xFF2D1B4E)),
+        ),
+      );
+    } else if (_verified) {
+      child = widget.homeScreen;
+    } else {
+      child = BmtWhiteWelcomeScreen(
+        roleLabel: widget.roleLabel,
+        homeScreen: widget.homeScreen,
+        firebaseReady: _firebaseReady,
       );
     }
-    if (_verified) {
-      return widget.homeScreen;
-    }
-    return BmtWhiteWelcomeScreen(
-      roleLabel: widget.roleLabel,
-      homeScreen: widget.homeScreen,
-      firebaseReady: _firebaseReady,
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: _bmtLightStatusOverlay,
+      child: child,
     );
   }
 }
@@ -137,60 +155,37 @@ class _BmtWhiteWelcomeScreenState extends State<BmtWhiteWelcomeScreen> {
     super.dispose();
   }
 
-  String _roleSubtitle() {
-    final r = widget.roleLabel.trim().toLowerCase();
-    if (r == 'user' || r == 'customer') return '';
-    if (r == 'driver') return 'Driver';
-    if (r == 'transporter') return 'Transporter';
-    if (r == 'admin' || r == 'admin panel') return 'Admin';
-    return widget.roleLabel;
-  }
-
   @override
   Widget build(BuildContext context) {
-    final subtitle = _roleSubtitle();
-    return Scaffold(
-      backgroundColor: Colors.white,
-      body: SafeArea(
-        child: Center(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: _bmtLightStatusOverlay,
+      child: Scaffold(
+        backgroundColor: Colors.white,
+        body: SafeArea(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
             child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    maxHeight: 260,
-                    maxWidth: 340,
-                  ),
-                  child: Image.asset(
-                    'assets/images/bmt_logo.png',
-                    fit: BoxFit.contain,
-                    errorBuilder: (_, __, ___) => const Icon(
-                      Icons.local_shipping,
-                      size: 120,
-                      color: Color(0xFF2D1B4E),
+                const SizedBox(height: 12),
+                Align(
+                  alignment: Alignment.topCenter,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxHeight: 110,
+                      maxWidth: 260,
+                    ),
+                    child: Image.asset(
+                      'assets/images/bmt_logo.png',
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, __, ___) => const Icon(
+                        Icons.local_shipping,
+                        size: 72,
+                        color: Color(0xFF2D1B4E),
+                      ),
                     ),
                   ),
                 ),
-                if (subtitle.isNotEmpty) ...[
-                  const SizedBox(height: 22),
-                  Container(
-                    width: 140,
-                    height: 1.5,
-                    color: const Color(0xFF2D1B4E).withOpacity(0.35),
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    subtitle,
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.4,
-                      color: Color(0xFF2D1B4E),
-                    ),
-                  ),
-                ],
+                const Spacer(),
               ],
             ),
           ),
@@ -243,33 +238,42 @@ class _BmtPermissionsScreenState extends State<BmtPermissionsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(title: const Text('Permissions')),
-      body: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          children: [
-            const ListTile(
-              leading: Icon(Icons.location_on),
-              title: Text('Location'),
-              subtitle: Text('Nearby trucks and live tracking'),
-            ),
-            const ListTile(
-              leading: Icon(Icons.notifications),
-              title: Text('Notifications'),
-              subtitle: Text('Booking and OTP updates'),
-            ),
-            const Spacer(),
-            SizedBox(
-              width: double.infinity,
-              height: 50,
-              child: ElevatedButton(
-                onPressed: _busy ? null : _agree,
-                child: Text(_busy ? 'Please wait...' : 'AGREE'),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: _bmtLightStatusOverlay,
+      child: Scaffold(
+        backgroundColor: Colors.white,
+        appBar: AppBar(
+          backgroundColor: Colors.white,
+          foregroundColor: Colors.black,
+          elevation: 0,
+          systemOverlayStyle: _bmtLightStatusOverlay,
+          title: const Text('Permissions'),
+        ),
+        body: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            children: [
+              const ListTile(
+                leading: Icon(Icons.location_on),
+                title: Text('Location'),
+                subtitle: Text('Nearby trucks and live tracking'),
               ),
-            ),
-          ],
+              const ListTile(
+                leading: Icon(Icons.notifications),
+                title: Text('Notifications'),
+                subtitle: Text('Booking and OTP updates'),
+              ),
+              const Spacer(),
+              SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: ElevatedButton(
+                  onPressed: _busy ? null : _agree,
+                  child: Text(_busy ? 'Please wait...' : 'AGREE'),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -313,33 +317,42 @@ class _BmtLanguageScreenState extends State<BmtLanguageScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(title: const Text('Choose Language')),
-      body: Column(
-        children: [
-          RadioListTile<String>(
-            value: 'hi',
-            groupValue: _lang,
-            title: const Text('हिंदी (Hindi)'),
-            onChanged: (v) => setState(() => _lang = v ?? 'hi'),
-          ),
-          RadioListTile<String>(
-            value: 'en',
-            groupValue: _lang,
-            title: const Text('English'),
-            onChanged: (v) => setState(() => _lang = v ?? 'en'),
-          ),
-          const Spacer(),
-          Padding(
-            padding: const EdgeInsets.all(20),
-            child: SizedBox(
-              width: double.infinity,
-              height: 50,
-              child: ElevatedButton(onPressed: _next, child: const Text('NEXT')),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: _bmtLightStatusOverlay,
+      child: Scaffold(
+        backgroundColor: Colors.white,
+        appBar: AppBar(
+          backgroundColor: Colors.white,
+          foregroundColor: Colors.black,
+          elevation: 0,
+          systemOverlayStyle: _bmtLightStatusOverlay,
+          title: const Text('Choose Language'),
+        ),
+        body: Column(
+          children: [
+            RadioListTile<String>(
+              value: 'hi',
+              groupValue: _lang,
+              title: const Text('हिंदी (Hindi)'),
+              onChanged: (v) => setState(() => _lang = v ?? 'hi'),
             ),
-          ),
-        ],
+            RadioListTile<String>(
+              value: 'en',
+              groupValue: _lang,
+              title: const Text('English'),
+              onChanged: (v) => setState(() => _lang = v ?? 'en'),
+            ),
+            const Spacer(),
+            Padding(
+              padding: const EdgeInsets.all(20),
+              child: SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: ElevatedButton(onPressed: _next, child: const Text('NEXT')),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -367,6 +380,13 @@ class _BmtOtpScreenState extends State<BmtOtpScreen> {
   String? _verId;
   bool _busy = false;
   String? _err;
+
+  @override
+  void dispose() {
+    _phone.dispose();
+    _otp.dispose();
+    super.dispose();
+  }
 
   Future<void> _sendOtp() async {
     final raw = _phone.text.trim().replaceAll(RegExp(r'\D'), '');
@@ -475,43 +495,52 @@ class _BmtOtpScreenState extends State<BmtOtpScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(title: Text('${widget.roleLabel} Login')),
-      body: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          children: [
-            TextField(
-              controller: _phone,
-              keyboardType: TextInputType.phone,
-              decoration: const InputDecoration(
-                prefixText: '+91 ',
-                labelText: 'Mobile number',
-              ),
-            ),
-            if (_verId != null) ...[
-              const SizedBox(height: 12),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: _bmtLightStatusOverlay,
+      child: Scaffold(
+        backgroundColor: Colors.white,
+        appBar: AppBar(
+          backgroundColor: Colors.white,
+          foregroundColor: Colors.black,
+          elevation: 0,
+          systemOverlayStyle: _bmtLightStatusOverlay,
+          title: Text('${widget.roleLabel} Login'),
+        ),
+        body: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            children: [
               TextField(
-                controller: _otp,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Enter OTP'),
+                controller: _phone,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(
+                  prefixText: '+91 ',
+                  labelText: 'Mobile number',
+                ),
+              ),
+              if (_verId != null) ...[
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _otp,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'Enter OTP'),
+                ),
+              ],
+              if (_err != null) ...[
+                const SizedBox(height: 8),
+                Text(_err!, style: const TextStyle(color: Colors.red)),
+              ],
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: ElevatedButton(
+                  onPressed: _busy ? null : (_verId == null ? _sendOtp : _verifyOtp),
+                  child: Text(_verId == null ? 'CONTINUE' : 'VERIFY OTP'),
+                ),
               ),
             ],
-            if (_err != null) ...[
-              const SizedBox(height: 8),
-              Text(_err!, style: const TextStyle(color: Colors.red)),
-            ],
-            const SizedBox(height: 20),
-            SizedBox(
-              width: double.infinity,
-              height: 50,
-              child: ElevatedButton(
-                onPressed: _busy ? null : (_verId == null ? _sendOtp : _verifyOtp),
-                child: Text(_verId == null ? 'CONTINUE' : 'VERIFY OTP'),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
