@@ -76,25 +76,46 @@ class BmtRoleHomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.white,
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Image.asset(
-                'assets/images/bmt_logo.png',
-                height: 90,
-                fit: BoxFit.contain,
-                errorBuilder: (_, __, ___) => Icon(
-                  Icons.local_shipping,
-                  size: 64,
-                  color: accentColor,
-                ),
-              ),
-            ],
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        systemNavigationBarColor: Colors.white,
+        statusBarIconBrightness: Brightness.dark,
+        statusBarBrightness: Brightness.light,
+        systemNavigationBarIconBrightness: Brightness.dark,
+      ),
+      child: Scaffold(
+        backgroundColor: Colors.white,
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: ValueListenableBuilder<String>(
+              valueListenable: BmtLanguageController.lang,
+              builder: (_, currentLang, __) {
+                final isHindi = currentLang == 'hi';
+                final localizedSubtitle = isHindi
+                    ? 'हल्के वाहनों से भारी ट्रकों तक की बुकिंग तैयार'
+                    : subtitle;
+
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    BmtLogoLangHeader(
+                      accentColor: accentColor,
+                      logoHeight: 46,
+                    ),
+                    const SizedBox(height: 20),
+                    Text(
+                      localizedSubtitle,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        color: Colors.black87,
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
           ),
         ),
       ),
