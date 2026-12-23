@@ -75,28 +75,28 @@ jobs:
           ls -la assets/images/
           test -f assets/images/bmt_logo.png
 
-      - name: Ensure logo and icon assets in pubspec.yaml
+      - name: Remove native my splash flash and set clean white launch theme
         run: |
           python3 - <<'PY'
-          p = "pubspec.yaml"
-          with open(p, "r", encoding="utf-8") as f:
-              txt = f.read()
-          entries = [
-              "    - assets/images/bmt_logo.png",
-              "    - assets/images/bmt_my_icon.png",
-          ]
-          changed = False
-          for entry in entries:
-              asset_path = entry.strip().lstrip("- ").strip()
-              if asset_path not in txt:
-                  if "  assets:\n" in txt:
-                      txt = txt.replace("  assets:\n", "  assets:\n" + entry + "\n", 1)
-                      changed = True
-                  elif "assets:\n" in txt:
-                      txt = txt.replace("assets:\n", "assets:\n" + entry + "\n", 1)
-                      changed = True
-          if changed:
-              with open(p, "w", encoding="utf-8") as f:
+          import glob
+
+          for path in glob.glob("android/app/src/main/res/drawable*/launch_background.xml"):
+              with open(path, "w", encoding="utf-8") as f:
+                  f.write(
+                      '<?xml version="1.0" encoding="utf-8"?>\n'
+                      '<layer-list xmlns:android="http://schemas.android.com/apk/res/android">\n'
+                      '    <item android:drawable="@android:color/white" />\n'
+                      '</layer-list>\n'
+                  )
+
+          for path in glob.glob("android/app/src/main/res/values*/styles.xml"):
+              with open(path, "r", encoding="utf-8") as f:
+                  txt = f.read()
+              txt = txt.replace(
+                  '<item name="android:windowBackground">@drawable/launch_background</item>',
+                  '<item name="android:windowBackground">#FFFFFF</item>',
+              )
+              with open(path, "w", encoding="utf-8") as f:
                   f.write(txt)
           PY
 
@@ -246,7 +246,7 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Generate launcher icons from bmt_my_icon.png
+      - name: Generate full-bleed launcher icons from bmt_my_icon.png
         run: |
           ICON_PATH="assets/images/bmt_logo.png"
           for candidate in "assets/images/bmt_my_icon.png" "assets/images/my_icon.png" "assets/images/app_icon.png"; do
@@ -255,8 +255,7 @@ jobs:
               break
             fi
           done
-          echo "Using launcher icon: $ICON_PATH"
-          flutter pub add --dev flutter_launcher_icons
+          echo "Using full-bleed launcher icon: $ICON_PATH"
           cat <<EOF > flutter_launcher_icons.yaml
           flutter_launcher_icons:
             android: true
@@ -264,8 +263,29 @@ jobs:
             image_path: "${ICON_PATH}"
             adaptive_icon_background: "#6B1D47"
             adaptive_icon_foreground: "${ICON_PATH}"
+            remove_alpha_ios: true
           EOF
           dart run flutter_launcher_icons -f flutter_launcher_icons.yaml
+          python3 - <<'PY'
+          import glob, os
+          from PIL import Image
+
+          icon_src = "assets/images/bmt_my_icon.png"
+          if not os.path.exists(icon_src):
+              icon_src = "assets/images/bmt_logo.png"
+
+          img = Image.open(icon_src).convert("RGBA")
+          w, h = img.size
+          crop_box = (int(w * 0.14), int(h * 0.14), int(w * 0.86), int(h * 0.86))
+          cropped = img.crop(crop_box)
+
+          for mip in glob.glob("android/app/src/main/mipmap-*"):
+              for name in ("ic_launcher.png", "ic_launcher_foreground.png"):
+                  target = os.path.join(mip, name)
+                  if os.path.exists(target):
+                      size = Image.open(target).size
+                      cropped.resize(size, Image.Resampling.LANCZOS).save(target)
+          PY
 
       - name: Build Release APK
         run: |
