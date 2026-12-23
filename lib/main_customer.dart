@@ -7,11 +7,14 @@ import 'core/bmt_onboarding_flow.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
-      statusBarColor: Colors.white,
+      statusBarColor: Colors.transparent,
+      systemNavigationBarColor: Colors.white,
       statusBarIconBrightness: Brightness.dark,
       statusBarBrightness: Brightness.light,
+      systemNavigationBarIconBrightness: Brightness.dark,
     ),
   );
 
@@ -43,7 +46,8 @@ class BookMyTrucksCustomerApp extends StatelessWidget {
           foregroundColor: Colors.black,
           elevation: 0,
           systemOverlayStyle: SystemUiOverlayStyle(
-            statusBarColor: Colors.white,
+            statusBarColor: Colors.transparent,
+            systemNavigationBarColor: Colors.white,
             statusBarIconBrightness: Brightness.dark,
             statusBarBrightness: Brightness.light,
           ),
@@ -77,7 +81,8 @@ class BmtRoleHomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
-        statusBarColor: Colors.white,
+        statusBarColor: Colors.transparent,
+        systemNavigationBarColor: Colors.white,
         statusBarIconBrightness: Brightness.dark,
         statusBarBrightness: Brightness.light,
       ),
@@ -98,11 +103,6 @@ class BmtRoleHomeScreen extends StatelessWidget {
                     size: 64,
                     color: accentColor,
                   ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  subtitle,
-                  style: const TextStyle(fontSize: 15, color: Colors.black87),
                 ),
               ],
             ),
