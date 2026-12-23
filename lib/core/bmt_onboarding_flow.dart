@@ -135,12 +135,22 @@ class _BmtWhiteWelcomeScreenState extends State<BmtWhiteWelcomeScreen> {
     _timer = Timer(const Duration(milliseconds: 2200), _goNext);
   }
 
-  void _goNext() {
+  Future<void> _goNext() async {
+    if (!mounted) return;
+    // अलग से Permissions स्क्रीन नहीं — सीधे Location, Contacts और Notifications का पॉप-अप
+    try {
+      await [
+        ph.Permission.locationWhenInUse,
+        ph.Permission.contacts,
+        ph.Permission.notification,
+      ].request();
+    } catch (_) {}
+
     if (!mounted) return;
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(
-        builder: (_) => BmtPermissionsScreen(
+        builder: (_) => BmtLanguageScreen(
           roleLabel: widget.roleLabel,
           homeScreen: widget.homeScreen,
           firebaseReady: widget.firebaseReady,
@@ -162,117 +172,25 @@ class _BmtWhiteWelcomeScreenState extends State<BmtWhiteWelcomeScreen> {
       child: Scaffold(
         backgroundColor: Colors.white,
         body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
-            child: Column(
-              children: [
-                const SizedBox(height: 12),
-                Align(
-                  alignment: Alignment.topCenter,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      maxHeight: 110,
-                      maxWidth: 260,
-                    ),
-                    child: Image.asset(
-                      'assets/images/bmt_logo.png',
-                      fit: BoxFit.contain,
-                      errorBuilder: (_, __, ___) => const Icon(
-                        Icons.local_shipping,
-                        size: 72,
-                        color: Color(0xFF2D1B4E),
-                      ),
-                    ),
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxHeight: 240,
+                  maxWidth: 360,
+                ),
+                child: Image.asset(
+                  'assets/images/bmt_logo.png',
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => const Icon(
+                    Icons.local_shipping,
+                    size: 120,
+                    color: Color(0xFF2D1B4E),
                   ),
                 ),
-                const Spacer(),
-              ],
+              ),
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class BmtPermissionsScreen extends StatefulWidget {
-  final String roleLabel;
-  final Widget homeScreen;
-  final bool firebaseReady;
-
-  const BmtPermissionsScreen({
-    super.key,
-    required this.roleLabel,
-    required this.homeScreen,
-    required this.firebaseReady,
-  });
-
-  @override
-  State<BmtPermissionsScreen> createState() => _BmtPermissionsScreenState();
-}
-
-class _BmtPermissionsScreenState extends State<BmtPermissionsScreen> {
-  bool _busy = false;
-
-  Future<void> _agree() async {
-    setState(() => _busy = true);
-    try {
-      await [
-        ph.Permission.locationWhenInUse,
-        ph.Permission.notification,
-      ].request();
-    } catch (_) {}
-    if (!mounted) return;
-    setState(() => _busy = false);
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(
-        builder: (_) => BmtLanguageScreen(
-          roleLabel: widget.roleLabel,
-          homeScreen: widget.homeScreen,
-          firebaseReady: widget.firebaseReady,
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: _bmtLightStatusOverlay,
-      child: Scaffold(
-        backgroundColor: Colors.white,
-        appBar: AppBar(
-          backgroundColor: Colors.white,
-          foregroundColor: Colors.black,
-          elevation: 0,
-          systemOverlayStyle: _bmtLightStatusOverlay,
-          title: const Text('Permissions'),
-        ),
-        body: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            children: [
-              const ListTile(
-                leading: Icon(Icons.location_on),
-                title: Text('Location'),
-                subtitle: Text('Nearby trucks and live tracking'),
-              ),
-              const ListTile(
-                leading: Icon(Icons.notifications),
-                title: Text('Notifications'),
-                subtitle: Text('Booking and OTP updates'),
-              ),
-              const Spacer(),
-              SizedBox(
-                width: double.infinity,
-                height: 50,
-                child: ElevatedButton(
-                  onPressed: _busy ? null : _agree,
-                  child: Text(_busy ? 'Please wait...' : 'AGREE'),
-                ),
-              ),
-            ],
           ),
         ),
       ),
@@ -378,6 +296,7 @@ class _BmtOtpScreenState extends State<BmtOtpScreen> {
   final _phone = TextEditingController();
   final _otp = TextEditingController();
   String? _verId;
+  String? _requestedPhone;
   bool _busy = false;
   String? _err;
 
@@ -388,16 +307,39 @@ class _BmtOtpScreenState extends State<BmtOtpScreen> {
     super.dispose();
   }
 
+  String _normalizedPhone(String rawInput) {
+    final digits = rawInput.trim().replaceAll(RegExp(r'\D'), '');
+    if (digits.length == 10) return '+91$digits';
+    if (digits.length == 12 && digits.startsWith('91')) return '+$digits';
+    return '';
+  }
+
+  void _onPhoneChanged(String _) {
+    final current = _normalizedPhone(_phone.text);
+    if (_verId != null && current != _requestedPhone) {
+      setState(() {
+        _verId = null;
+        _otp.clear();
+        _err = null;
+      });
+    }
+  }
+
   Future<void> _sendOtp() async {
-    final raw = _phone.text.trim().replaceAll(RegExp(r'\D'), '');
-    if (raw.length < 10) {
-      setState(() => _err = '10 अंकों का मोबाइल नंबर डालें');
+    final phone = _normalizedPhone(_phone.text);
+    if (phone.isEmpty) {
+      setState(() {
+        _verId = null;
+        _err = 'Invalid mobile number. Please enter a valid 10-digit number.';
+      });
       return;
     }
 
     setState(() {
       _busy = true;
       _err = null;
+      _verId = null;
+      _requestedPhone = phone;
     });
 
     try {
@@ -427,7 +369,6 @@ class _BmtOtpScreenState extends State<BmtOtpScreen> {
       }
     }
 
-    final phone = raw.length == 10 ? '+91$raw' : '+$raw';
     try {
       await FirebaseAuth.instance.verifyPhoneNumber(
         phoneNumber: phone,
@@ -437,9 +378,13 @@ class _BmtOtpScreenState extends State<BmtOtpScreen> {
         },
         verificationFailed: (e) {
           if (!mounted) return;
+          final msg = e.code == 'invalid-phone-number'
+              ? 'Invalid mobile number. Please enter a valid 10-digit number.'
+              : (e.message ?? 'Unable to verify mobile number (${e.code}).');
           setState(() {
             _busy = false;
-            _err = e.message ?? 'OTP भेजने में समस्या (${e.code})';
+            _verId = null;
+            _err = msg;
           });
         },
         codeSent: (id, _) {
@@ -449,19 +394,32 @@ class _BmtOtpScreenState extends State<BmtOtpScreen> {
             _busy = false;
           });
         },
-        codeAutoRetrievalTimeout: (id) => _verId = id,
+        codeAutoRetrievalTimeout: (id) {
+          if (_requestedPhone == phone) {
+            _verId = id;
+          }
+        },
       );
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _err = 'OTP error: $e';
+        _verId = null;
+        _err = 'Invalid mobile number. Please check and try again.';
       });
     }
   }
 
   Future<void> _verifyOtp() async {
-    if (_verId == null) return;
+    final phone = _normalizedPhone(_phone.text);
+    if (_verId == null || phone.isEmpty || phone != _requestedPhone) {
+      setState(() {
+        _verId = null;
+        _err = 'Mobile number changed. Please verify the number again.';
+      });
+      return;
+    }
+
     setState(() {
       _busy = true;
       _err = null;
@@ -477,7 +435,7 @@ class _BmtOtpScreenState extends State<BmtOtpScreen> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _err = 'OTP गलत है';
+        _err = 'Invalid OTP. Please try again.';
       });
     }
   }
@@ -513,6 +471,7 @@ class _BmtOtpScreenState extends State<BmtOtpScreen> {
               TextField(
                 controller: _phone,
                 keyboardType: TextInputType.phone,
+                onChanged: _onPhoneChanged,
                 decoration: const InputDecoration(
                   prefixText: '+91 ',
                   labelText: 'Mobile number',
