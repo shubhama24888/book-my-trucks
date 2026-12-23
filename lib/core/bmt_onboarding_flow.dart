@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:permission_handler/permission_handler.dart' as ph;
 import 'package:shared_preferences/shared_preferences.dart' as sp;
 
@@ -26,6 +27,30 @@ class BmtLanguageController {
     lang.value = code;
     final prefs = await sp.SharedPreferences.getInstance();
     await prefs.setString('bmt_lang', code);
+  }
+}
+
+class BmtProfileStore {
+  static Future<void> saveGoogleProfile(
+    String roleLabel, {
+    String? name,
+    String? email,
+  }) async {
+    final prefs = await sp.SharedPreferences.getInstance();
+    if (name != null && name.trim().isNotEmpty) {
+      await prefs.setString('bmt_user_name_$roleLabel', name.trim());
+    }
+    if (email != null && email.trim().isNotEmpty) {
+      await prefs.setString('bmt_user_email_$roleLabel', email.trim());
+    }
+  }
+
+  static Future> getProfile(String roleLabel) async {
+    final prefs = await sp.SharedPreferences.getInstance();
+    return {
+      'name': prefs.getString('bmt_user_name_$roleLabel') ?? '',
+      'email': prefs.getString('bmt_user_email_$roleLabel') ?? '',
+    };
   }
 }
 
@@ -297,8 +322,8 @@ class _BmtWhiteWelcomeScreenState extends State<BmtWhiteWelcomeScreen> {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
               child: SizedBox(
-                width: size.width * 0.86,
-                height: size.height * 0.42,
+                width: size.width * 0.88,
+                height: size.height * 0.44,
                 child: Image.asset(
                   'assets/images/bmt_logo.png',
                   fit: BoxFit.contain,
@@ -337,7 +362,8 @@ class _BmtOtpScreenState extends State<BmtOtpScreen> {
   final _phone = TextEditingController();
   final _otp = TextEditingController();
   String? _verId;
-  String? _verifiedPhone;
+  String? _requestedPhone;
+  int _requestSeq = 0;
   bool _busy = false;
   bool _autoVerifying = false;
   String? _err;
@@ -351,30 +377,37 @@ class _BmtOtpScreenState extends State<BmtOtpScreen> {
 
   String _digitsOnly(String raw) => raw.replaceAll(RegExp(r'\D'), '');
 
-  bool _isValid10Digit(String raw) {
+  String _nationalDigits(String raw) {
     final d = _digitsOnly(raw);
-    if (d.length == 10) return true;
-    if (d.length == 12 && d.startsWith('91')) return true;
-    return false;
+    if (d.startsWith('91') && d.length > 10) {
+      return d.substring(2);
+    }
+    return d;
   }
 
+  bool _isValid10Digit(String raw) => _nationalDigits(raw).length == 10;
+
+  bool _isTooLong(String raw) => _nationalDigits(raw).length > 10;
+
   String _toE164(String raw) {
-    final d = _digitsOnly(raw);
-    if (d.length == 10) return '+91$d';
-    if (d.length == 12 && d.startsWith('91')) return '+$d';
-    return '';
+    final n = _nationalDigits(raw);
+    return n.length == 10 ? '+91$n' : '';
   }
 
   void _onPhoneChanged(String val) {
     final current = _toE164(val);
-    final hasInvalidLength = _digitsOnly(val).isNotEmpty && !_isValid10Digit(val);
+    final changedAfterRequest =
+        (_busy || _verId != null) && current != _requestedPhone;
 
     setState(() {
-      if (_verId != null && current != _verifiedPhone) {
+      if (changedAfterRequest) {
+        _requestSeq++;
+        _busy = false;
+        _autoVerifying = false;
         _verId = null;
         _otp.clear();
       }
-      if (hasInvalidLength) {
+      if (_isTooLong(val)) {
         _err = 'Invalid mobile number. Please enter a 10-digit number.';
       } else {
         _err = null;
@@ -386,18 +419,21 @@ class _BmtOtpScreenState extends State<BmtOtpScreen> {
     if (!_isValid10Digit(_phone.text)) {
       setState(() {
         _verId = null;
+        _busy = false;
         _err = 'Invalid mobile number. Please enter a 10-digit number.';
       });
       return;
     }
 
     final phone = _toE164(_phone.text);
+    final seq = ++_requestSeq;
+
     setState(() {
       _busy = true;
       _autoVerifying = false;
       _err = null;
       _verId = null;
-      _verifiedPhone = phone;
+      _requestedPhone = phone;
     });
 
     try {
@@ -411,16 +447,18 @@ class _BmtOtpScreenState extends State<BmtOtpScreen> {
         phoneNumber: phone,
         timeout: const Duration(seconds: 60),
         verificationCompleted: (cred) async {
-          if (!mounted) return;
+          if (!mounted || seq != _requestSeq || _toE164(_phone.text) != phone) {
+            return;
+          }
           setState(() => _autoVerifying = true);
           if (cred.smsCode != null && cred.smsCode!.isNotEmpty) {
             _otp.text = cred.smsCode!;
           }
           await FirebaseAuth.instance.signInWithCredential(cred);
-          await _done();
+          await _afterOtpVerified();
         },
         verificationFailed: (e) {
-          if (!mounted) return;
+          if (!mounted || seq != _requestSeq) return;
           setState(() {
             _busy = false;
             _autoVerifying = false;
@@ -431,20 +469,22 @@ class _BmtOtpScreenState extends State<BmtOtpScreen> {
           });
         },
         codeSent: (id, _) {
-          if (!mounted) return;
+          if (!mounted || seq != _requestSeq || _toE164(_phone.text) != phone) {
+            return;
+          }
           setState(() {
             _verId = id;
             _busy = false;
           });
         },
         codeAutoRetrievalTimeout: (id) {
-          if (_verifiedPhone == phone) {
+          if (seq == _requestSeq && _requestedPhone == phone) {
             _verId = id;
           }
         },
       );
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || seq != _requestSeq) return;
       setState(() {
         _busy = false;
         _autoVerifying = false;
@@ -456,15 +496,17 @@ class _BmtOtpScreenState extends State<BmtOtpScreen> {
 
   Future<void> _verifyOtp({String? overrideCode}) async {
     final code = (overrideCode ?? _otp.text).trim();
-    if (_verId == null || _verifiedPhone != _toE164(_phone.text)) {
+    if (_verId == null || _requestedPhone != _toE164(_phone.text)) {
       setState(() {
         _verId = null;
+        _busy = false;
         _err = 'Invalid mobile number. Please enter a 10-digit number.';
       });
       return;
     }
     if (code.length < 6) return;
 
+    final seq = _requestSeq;
     setState(() {
       _busy = true;
       _err = null;
@@ -475,9 +517,11 @@ class _BmtOtpScreenState extends State<BmtOtpScreen> {
         smsCode: code,
       );
       await FirebaseAuth.instance.signInWithCredential(cred);
-      await _done();
+      if (seq == _requestSeq) {
+        await _afterOtpVerified();
+      }
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || seq != _requestSeq) return;
       setState(() {
         _busy = false;
         _err = 'Invalid OTP.';
@@ -485,14 +529,18 @@ class _BmtOtpScreenState extends State<BmtOtpScreen> {
     }
   }
 
-  Future<void> _done() async {
+  Future<void> _afterOtpVerified() async {
     final prefs = await sp.SharedPreferences.getInstance();
     await prefs.setBool('bmt_otp_verified_${widget.roleLabel}', true);
     if (!mounted) return;
-    Navigator.pushAndRemoveUntil(
+    Navigator.pushReplacement(
       context,
-      MaterialPageRoute(builder: (_) => widget.homeScreen),
-      (_) => false,
+      MaterialPageRoute(
+        builder: (_) => BmtGoogleProfileConsentScreen(
+          roleLabel: widget.roleLabel,
+          homeScreen: widget.homeScreen,
+        ),
+      ),
     );
   }
 
@@ -562,6 +610,139 @@ class _BmtOtpScreenState extends State<BmtOtpScreen> {
                   ),
                 ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class BmtGoogleProfileConsentScreen extends StatefulWidget {
+  final String roleLabel;
+  final Widget homeScreen;
+
+  const BmtGoogleProfileConsentScreen({
+    super.key,
+    required this.roleLabel,
+    required this.homeScreen,
+  });
+
+  @override
+  State<BmtGoogleProfileConsentScreen> createState() =>
+      _BmtGoogleProfileConsentScreenState();
+}
+
+class _BmtGoogleProfileConsentScreenState
+    extends State<BmtGoogleProfileConsentScreen> {
+  bool _busy = false;
+  String? _err;
+
+  Future<void> _connectGoogle() async {
+    setState(() {
+      _busy = true;
+      _err = null;
+    });
+
+    try {
+      final googleSignIn = GoogleSignIn();
+      final account = await googleSignIn.signIn();
+      if (account == null) {
+        if (!mounted) return;
+        setState(() => _busy = false);
+        return;
+      }
+
+      await BmtProfileStore.saveGoogleProfile(
+        widget.roleLabel,
+        name: account.displayName,
+        email: account.email,
+      );
+
+      final auth = await account.authentication;
+      if (auth.idToken != null && auth.accessToken != null) {
+        final cred = GoogleAuthProvider.credential(
+          idToken: auth.idToken,
+          accessToken: auth.accessToken,
+        );
+        final current = FirebaseAuth.instance.currentUser;
+        if (current != null) {
+          try {
+            await current.linkWithCredential(cred);
+          } catch (_) {}
+        }
+      }
+
+      if (!mounted) return;
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (_) => widget.homeScreen),
+        (_) => false,
+      );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _err = 'Google account permission cancelled or failed.';
+      });
+    }
+  }
+
+  void _skip() {
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(builder: (_) => widget.homeScreen),
+      (_) => false,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: _bmtLightStatusOverlay,
+      child: Scaffold(
+        backgroundColor: Colors.white,
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(
+                  Icons.account_circle_outlined,
+                  size: 72,
+                  color: Color(0xFF2D1B4E),
+                ),
+                const SizedBox(height: 16),
+                const Text(
+                  'Auto-fill Name & Email',
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Allow Google permission so your name and email are filled automatically in your profile.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 14, color: Colors.black54),
+                ),
+                if (_err != null) ...[
+                  const SizedBox(height: 12),
+                  Text(_err!, style: const TextStyle(color: Colors.red)),
+                ],
+                const SizedBox(height: 24),
+                SizedBox(
+                  width: double.infinity,
+                  height: 50,
+                  child: ElevatedButton(
+                    onPressed: _busy ? null : _connectGoogle,
+                    child: Text(_busy ? 'Connecting...' : 'CONTINUE WITH GOOGLE'),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextButton(
+                  onPressed: _busy ? null : _skip,
+                  child: const Text('Skip for now'),
+                ),
+              ],
+            ),
           ),
         ),
       ),
