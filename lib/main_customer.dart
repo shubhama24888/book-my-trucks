@@ -25,9 +25,7 @@ Future<void> main() async {
     if (Firebase.apps.isEmpty) {
       await Firebase.initializeApp();
     }
-  } catch (_) {
-    // अगर Firebase init में दिक्कत आए तो BmtEntryGate अपना fallback/चेक संभालेगा
-  }
+  } catch (_) {}
 
   runZonedGuarded(() {
     runApp(const BookMyTrucksCustomerApp());
