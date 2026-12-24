@@ -15,7 +15,7 @@ const SystemUiOverlayStyle _bmtLightStatusOverlay = SystemUiOverlayStyle(
   systemNavigationBarIconBrightness: Brightness.dark,
 );
 
-const String _bmtWebClientId = '';
+const String _bmtWebClientId = '911972950997-ecl2li4pfnsp8dnsuhsmff3k2o3t4u1k.apps.googleusercontent.com';
 
 class BmtLanguageController {
   static final ValueNotifier<String> lang = ValueNotifier<String>('en');
