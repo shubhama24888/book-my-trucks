@@ -26,7 +26,7 @@ class BmtLanguageController {
   static Future<void> setLang(String code) async {
     lang.value = code;
     final prefs = await sp.SharedPreferences.getInstance();
-    await prefs.setString('bmt_lang', code);
+    await prefs.setString('bmt_lang', cod
   }
 }
 
