@@ -45,7 +45,7 @@ class BmtProfileStore {
     }
   }
 
-  static Future getProfile(String roleLabel) async {
+  static Future> getProfile(String roleLabel) async {
     final prefs = await sp.SharedPreferences.getInstance();
     return {
       'name': prefs.getString('bmt_user_name_$roleLabel') ?? '',
@@ -361,6 +361,7 @@ class BmtOtpScreen extends StatefulWidget {
 class _BmtOtpScreenState extends State<BmtOtpScreen> {
   final _phone = TextEditingController();
   final _otp = TextEditingController();
+  Timer? _sendTimer;
   String? _verId;
   String? _requestedPhone;
   int _requestSeq = 0;
@@ -370,6 +371,7 @@ class _BmtOtpScreenState extends State<BmtOtpScreen> {
 
   @override
   void dispose() {
+    _sendTimer?.cancel();
     _phone.dispose();
     _otp.dispose();
     super.dispose();
@@ -401,6 +403,7 @@ class _BmtOtpScreenState extends State<BmtOtpScreen> {
 
     setState(() {
       if (changedAfterRequest) {
+        _sendTimer?.cancel();
         _requestSeq++;
         _busy = false;
         _autoVerifying = false;
@@ -417,6 +420,7 @@ class _BmtOtpScreenState extends State<BmtOtpScreen> {
 
   Future<void> _sendOtp() async {
     if (!_isValid10Digit(_phone.text)) {
+      _sendTimer?.cancel();
       setState(() {
         _verId = null;
         _busy = false;
@@ -427,6 +431,7 @@ class _BmtOtpScreenState extends State<BmtOtpScreen> {
 
     final phone = _toE164(_phone.text);
     final seq = ++_requestSeq;
+    _sendTimer?.cancel();
 
     setState(() {
       _busy = true;
@@ -434,6 +439,15 @@ class _BmtOtpScreenState extends State<BmtOtpScreen> {
       _err = null;
       _verId = null;
       _requestedPhone = phone;
+    });
+
+    _sendTimer = Timer(const Duration(seconds: 15), () {
+      if (!mounted || seq != _requestSeq || !_busy || _verId != null) return;
+      setState(() {
+        _busy = false;
+        _autoVerifying = false;
+        _err = 'OTP request timed out. Change number or tap CONTINUE again.';
+      });
     });
 
     try {
@@ -450,6 +464,7 @@ class _BmtOtpScreenState extends State<BmtOtpScreen> {
           if (!mounted || seq != _requestSeq || _toE164(_phone.text) != phone) {
             return;
           }
+          _sendTimer?.cancel();
           setState(() => _autoVerifying = true);
           if (cred.smsCode != null && cred.smsCode!.isNotEmpty) {
             _otp.text = cred.smsCode!;
@@ -459,6 +474,7 @@ class _BmtOtpScreenState extends State<BmtOtpScreen> {
         },
         verificationFailed: (e) {
           if (!mounted || seq != _requestSeq) return;
+          _sendTimer?.cancel();
           setState(() {
             _busy = false;
             _autoVerifying = false;
@@ -472,6 +488,7 @@ class _BmtOtpScreenState extends State<BmtOtpScreen> {
           if (!mounted || seq != _requestSeq || _toE164(_phone.text) != phone) {
             return;
           }
+          _sendTimer?.cancel();
           setState(() {
             _verId = id;
             _busy = false;
@@ -485,6 +502,7 @@ class _BmtOtpScreenState extends State<BmtOtpScreen> {
       );
     } catch (_) {
       if (!mounted || seq != _requestSeq) return;
+      _sendTimer?.cancel();
       setState(() {
         _busy = false;
         _autoVerifying = false;
@@ -530,6 +548,7 @@ class _BmtOtpScreenState extends State<BmtOtpScreen> {
   }
 
   Future<void> _afterOtpVerified() async {
+    _sendTimer?.cancel();
     final prefs = await sp.SharedPreferences.getInstance();
     await prefs.setBool('bmt_otp_verified_${widget.roleLabel}', true);
     if (!mounted) return;
