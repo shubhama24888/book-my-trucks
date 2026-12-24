@@ -12,7 +12,20 @@
           "package_name": "com.bookmytrucks.app.admin"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "911972950997-ie96sfkjt4720krfrtbldnf89nfplsr2.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.bookmytrucks.app.admin",
+            "certificate_hash": "15dba3f1de8749e1e47c235e1e43c92307cacbfd"
+          }
+        },
+        {
+          "client_id": "911972950997-ecl2li4pfnsp8dnsuhsmff3k2o3t4u1k.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyAwC6827U5zLco9XrH6RyRN5D8BdJ4mjh8"
@@ -20,7 +33,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "911972950997-ecl2li4pfnsp8dnsuhsmff3k2o3t4u1k.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     },
@@ -31,7 +49,20 @@
           "package_name": "com.bookmytrucks.app.customer"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "911972950997-7nhbuii1j11ussqk4p64titti1aj6r6j.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.bookmytrucks.app.customer",
+            "certificate_hash": "15dba3f1de8749e1e47c235e1e43c92307cacbfd"
+          }
+        },
+        {
+          "client_id": "911972950997-ecl2li4pfnsp8dnsuhsmff3k2o3t4u1k.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyAwC6827U5zLco9XrH6RyRN5D8BdJ4mjh8"
@@ -39,7 +70,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "911972950997-ecl2li4pfnsp8dnsuhsmff3k2o3t4u1k.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     },
@@ -50,7 +86,20 @@
           "package_name": "com.bookmytrucks.app.driver"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "911972950997-crbc6sqk6eolm0vhl1fpob3cqd8ffb3d.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.bookmytrucks.app.driver",
+            "certificate_hash": "15dba3f1de8749e1e47c235e1e43c92307cacbfd"
+          }
+        },
+        {
+          "client_id": "911972950997-ecl2li4pfnsp8dnsuhsmff3k2o3t4u1k.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyAwC6827U5zLco9XrH6RyRN5D8BdJ4mjh8"
@@ -58,7 +107,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "911972950997-ecl2li4pfnsp8dnsuhsmff3k2o3t4u1k.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     },
@@ -69,7 +123,20 @@
           "package_name": "com.bookmytrucks.app.transporter"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "911972950997-qhojndqacsbscq1hvkhk76bq69oi2rj5.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.bookmytrucks.app.transporter",
+            "certificate_hash": "15dba3f1de8749e1e47c235e1e43c92307cacbfd"
+          }
+        },
+        {
+          "client_id": "911972950997-ecl2li4pfnsp8dnsuhsmff3k2o3t4u1k.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyAwC6827U5zLco9XrH6RyRN5D8BdJ4mjh8"
@@ -77,7 +144,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "911972950997-ecl2li4pfnsp8dnsuhsmff3k2o3t4u1k.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }
