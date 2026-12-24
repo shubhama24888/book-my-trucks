@@ -15,6 +15,8 @@ const SystemUiOverlayStyle _bmtLightStatusOverlay = SystemUiOverlayStyle(
   systemNavigationBarIconBrightness: Brightness.dark,
 );
 
+const String _bmtWebClientId = '';
+
 class BmtLanguageController {
   static final ValueNotifier<String> lang = ValueNotifier<String>('en');
 
@@ -663,7 +665,9 @@ class _BmtGoogleProfileConsentScreenState
     });
 
     try {
-      final googleSignIn = GoogleSignIn();
+      final googleSignIn = _bmtWebClientId.trim().isNotEmpty
+          ? GoogleSignIn(serverClientId: _bmtWebClientId.trim())
+          : GoogleSignIn();
       final account = await googleSignIn.signIn();
       if (account == null) {
         if (!mounted) return;
