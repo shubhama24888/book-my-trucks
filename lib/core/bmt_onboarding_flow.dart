@@ -51,12 +51,20 @@ class BmtOnboardingPrefs {
 class BmtEntryGate extends StatefulWidget {
   final BmtRole role;
   final String title;
+  final String? roleLabel;
 
   const BmtEntryGate({
     super.key,
     required this.role,
     required this.title,
+    this.roleLabel,
   });
+
+  String get effectiveLabel {
+    final r = roleLabel?.trim();
+    if (r != null && r.isNotEmpty) return r;
+    return title;
+  }
 
   @override
   State<BmtEntryGate> createState() => _BmtEntryGateState();
@@ -91,7 +99,7 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
     await BmtStore.instance.initFirebaseAndSync();
     await _requestPermissionsInOrder();
     final done = await BmtOnboardingPrefs.isKycCompleted();
-    final label = await BmtOnboardingPrefs.getProfile(widget.title);
+    final label = await BmtOnboardingPrefs.getProfile(widget.effectiveLabel);
     if (!mounted) return;
     setState(() {
       _kycDone = done;
@@ -112,7 +120,8 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
   }
 
   Future<void> _completeKyc() async {
-    final name = _nameCtrl.text.trim().isEmpty ? widget.title : _nameCtrl.text.trim();
+    final baseLabel = widget.effectiveLabel;
+    final name = _nameCtrl.text.trim().isEmpty ? baseLabel : _nameCtrl.text.trim();
     final phone = _phoneCtrl.text.trim();
     final label = phone.isEmpty ? name : '$name ($phone)';
     await BmtOnboardingPrefs.saveGoogleProfile(name: name, email: '');
@@ -154,13 +163,13 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
     if (_kycDone) {
       return BmtRoleShell(
         role: widget.role,
-        title: _profileLabel.isEmpty ? widget.title : _profileLabel,
+        title: _profileLabel.isEmpty ? widget.effectiveLabel : _profileLabel,
       );
     }
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('${widget.title} · KYC'),
+        title: Text('${widget.effectiveLabel} · KYC'),
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
