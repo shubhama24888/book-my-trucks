@@ -101,7 +101,7 @@ jobs:
           ]
           src = next((p for p in candidates if os.path.exists(p)), None)
 
-          def make_solid_png(size, rgba=(22, 163, 74, 255)):
+          def make_solid_png(size, rgba=(74, 21, 75, 255)):
               r, g, b, a = rgba
               row = bytes([r, g, b, a]) * size
               raw = b"".join(b"\x00" + row for _ in range(size))
@@ -190,7 +190,7 @@ jobs:
           (v31_dir / "styles.xml").write_text(v31_xml, encoding="utf-8")
           PY
 
-      - name: Configure app ID, label, permissions, lint bypass, and Android v2 embedding
+      - name: Configure app ID, label, permissions, Google Services plugin, lint bypass, and Android v2 embedding
         run: |
           python3 - <<'PY'
           import pathlib, re
@@ -198,6 +198,30 @@ jobs:
           app_id = "${{ matrix.app_id }}"
           app_name = "${{ matrix.app_name }}"
 
+          # 1. Ensure Google Services Gradle plugin is declared in settings.gradle(.kts) or root build.gradle(.kts)
+          for spath in (pathlib.Path("android/settings.gradle"), pathlib.Path("android/settings.gradle.kts")):
+              if spath.exists():
+                  stxt = spath.read_text(encoding="utf-8")
+                  if "com.google.gms.google-services" not in stxt and "plugins {" in stxt:
+                      if spath.suffix == ".kts":
+                          plugin_line = '    id("com.google.gms.google-services") version "4.4.2" apply false\n'
+                      else:
+                          plugin_line = '    id "com.google.gms.google-services" version "4.4.2" apply false\n'
+                      stxt = stxt.replace("plugins {\n", "plugins {\n" + plugin_line, 1)
+                      spath.write_text(stxt, encoding="utf-8")
+
+          for rpath in (pathlib.Path("android/build.gradle"), pathlib.Path("android/build.gradle.kts")):
+              if rpath.exists():
+                  rtxt = rpath.read_text(encoding="utf-8")
+                  if "com.google.gms:google-services" not in rtxt and "dependencies {" in rtxt:
+                      if rpath.suffix == ".kts":
+                          dep_line = '        classpath("com.google.gms:google-services:4.4.2")\n'
+                      else:
+                          dep_line = "        classpath 'com.google.gms:google-services:4.4.2'\n"
+                      rtxt = rtxt.replace("dependencies {\n", "dependencies {\n" + dep_line, 1)
+                      rpath.write_text(rtxt, encoding="utf-8")
+
+          # 2. Update app-level build.gradle(.kts)
           for gpath in (pathlib.Path("android/app/build.gradle"), pathlib.Path("android/app/build.gradle.kts")):
               if gpath.exists():
                   txt = gpath.read_text(encoding="utf-8")
@@ -208,72 +232,4 @@ jobs:
                   )
                   txt = re.sub(
                       r'namespace\s*=?\s*"[^"]+"',
-                      f'namespace = "{app_id}"' if gpath.suffix == ".kts" else f'namespace "{app_id}"',
-                      txt,
-                  )
-                  txt = re.sub(r'minSdkVersion\s+\d+', 'minSdkVersion 23', txt)
-                  txt = re.sub(r'minSdk\s*=?\s*\d+', 'minSdk = 23', txt)
-                  if "checkReleaseBuilds" not in txt:
-                      lint_block = (
-                          "\nandroid {\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }\n}\n"
-                          if gpath.suffix == ".kts"
-                          else "\nandroid {\n    lintOptions {\n        checkReleaseBuilds false\n        abortOnError false\n    }\n}\n"
-                      )
-                      txt = txt + lint_block
-                  gpath.write_text(txt, encoding="utf-8")
-
-          manifest_path = pathlib.Path("android/app/src/main/AndroidManifest.xml")
-          if manifest_path.exists():
-              txt = manifest_path.read_text(encoding="utf-8")
-              txt = re.sub(r'android:label="[^"]+"', f'android:label="{app_name}"', txt, count=1)
-
-              perms = [
-                  'android.permission.ACCESS_FINE_LOCATION',
-                  'android.permission.ACCESS_COARSE_LOCATION',
-                  'android.permission.POST_NOTIFICATIONS',
-                  'android.permission.READ_CONTACTS',
-                  'android.permission.INTERNET',
-              ]
-              for perm in perms:
-                  if perm not in txt:
-                      txt = txt.replace(
-                          '<application',
-                          f'    <uses-permission android:name="{perm}" />\n\n    <application',
-                          1,
-                      )
-
-              txt = re.sub(
-                  r'\s*<meta-data[^>]*android:name="flutterEmbedding"[^>]*/?>\s*',
-                  '\n',
-                  txt,
-              )
-              meta = '        <meta-data\n            android:name="flutterEmbedding"\n            android:value="2" />\n'
-              if '</application>' in txt:
-                  txt = txt.replace('</application>', meta + '    </application>', 1)
-              manifest_path.write_text(txt, encoding="utf-8")
-
-          kt_root = pathlib.Path("android/app/src/main/kotlin")
-          pkg_dir = kt_root / pathlib.Path(*app_id.split("."))
-          pkg_dir.mkdir(parents=True, exist_ok=True)
-          (pkg_dir / "MainActivity.kt").write_text(
-              f'package {app_id}\n\nimport io.flutter.embedding.android.FlutterActivity\n\nclass MainActivity : FlutterActivity()\n',
-              encoding="utf-8",
-          )
-          PY
-
-      - name: Build Release APK
-        run: |
-          for i in 1 2 3; do
-            if flutter build apk --release -t ${{ matrix.entry }} -Pandroid.lint.checkReleaseBuilds=false; then
-              exit 0
-            fi
-            echo "Retry $i after Gradle/Lint transient failure..."
-            sleep 25
-          done
-          exit 1
-
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: ${{ matrix.artifact }}
-          path: build/app/outputs/flutter-apk/app-release.apk
+                      f'namespace
