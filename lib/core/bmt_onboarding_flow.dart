@@ -53,6 +53,7 @@ class BmtEntryGate extends StatefulWidget {
   final String title;
   final String? roleLabel;
   final Color? accentColor;
+  final Widget? homeScreen;
 
   const BmtEntryGate({
     super.key,
@@ -60,6 +61,7 @@ class BmtEntryGate extends StatefulWidget {
     required this.title,
     this.roleLabel,
     this.accentColor,
+    this.homeScreen,
   });
 
   String get effectiveLabel {
@@ -166,10 +168,11 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
     }
 
     if (_kycDone) {
-      return BmtRoleShell(
-        role: widget.role,
-        title: _profileLabel.isEmpty ? widget.effectiveLabel : _profileLabel,
-      );
+      return widget.homeScreen ??
+          BmtRoleShell(
+            role: widget.role,
+            title: _profileLabel.isEmpty ? widget.effectiveLabel : _profileLabel,
+          );
     }
 
     return Scaffold(
