@@ -84,8 +84,11 @@ jobs:
             cp /tmp/bmt_backup/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
           fi
 
-      - name: Install dependencies
-        run: flutter pub get
+      - name: Clean stale Dart package cache and install dependencies
+        run: |
+          rm -rf .dart_tool/package_config.json build/app/intermediates/flutter
+          flutter pub get
+          grep -q "cloud_firestore" pubspec.yaml || echo "WARNING: cloud_firestore missing in pubspec.yaml"
 
       - name: Apply launcher icons and clean white splash
         run: |
@@ -261,7 +264,7 @@ jobs:
       - name: Build Release APK
         run: |
           for i in 1 2 3; do
-            if flutter build apk --release --no-pub -t ${{ matrix.entry }} -Pandroid.lint.checkReleaseBuilds=false; then
+            if flutter build apk --release -t ${{ matrix.entry }} -Pandroid.lint.checkReleaseBuilds=false; then
               exit 0
             fi
             echo "Retry $i after Gradle/Lint transient failure..."
