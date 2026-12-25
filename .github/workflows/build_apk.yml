@@ -76,6 +76,22 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Fix Dart generics in bmt_onboarding_flow.dart
+        run: |
+          python3 - <<'PY'
+          import pathlib, re
+          p = pathlib.Path("lib/core/bmt_onboarding_flow.dart")
+          if p.exists():
+              txt = p.read_text(encoding="utf-8")
+              txt = re.sub(r'\bFuturevoid\b', 'Future<void>', txt)
+              txt = re.sub(
+                  r'static\s+Future\s+getProfile\(',
+                  'static Future> getProfile(',
+                  txt,
+              )
+              p.write_text(txt, encoding="utf-8")
+          PY
+
       - name: Apply full-bleed launcher icon
         run: |
           python3 - <<'PY'
