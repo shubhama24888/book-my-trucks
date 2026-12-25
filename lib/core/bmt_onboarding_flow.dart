@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -145,6 +146,7 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
   bool _phoneVerified = false;
 
   bool _signingGoogle = false;
+  bool _googlePermissionAccepted = false;
   String? _googleError;
   String? _googleName;
   String? _googleEmail;
@@ -186,7 +188,7 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
       setState(() => _isHindi = hindi);
     }
 
-    // 1. Welcome screen for ~2.2s
+    // 1. Welcome screen (clean white background + Book my Trucks logo)
     await Future.delayed(const Duration(milliseconds: 2200));
     if (!mounted) return;
 
@@ -203,7 +205,7 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
     }
 
     final alreadyDone = await BmtOnboardingPrefs.isKycCompleted();
-    final savedPhone = await BmtOnboardingPrefs.getPhone();
+    final savedPhone = _normalizeDigits(await BmtOnboardingPrefs.getPhone());
     final label = await BmtOnboardingPrefs.getProfile(widget.effectiveLabel);
 
     if (!mounted) return;
@@ -231,18 +233,20 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
 
   String _normalizeDigits(String raw) {
     final digits = raw.replaceAll(RegExp(r'[^0-9]'), '');
-    if (digits.length > 10 && digits.startsWith('91')) {
-      return digits.substring(digits.length - 10);
+    if (digits.length > 10) {
+      return digits.substring(0, 10);
     }
     return digits;
   }
+
+  bool get _isTenDigits => _normalizeDigits(_phoneCtrl.text).length == 10;
 
   Future<void> _sendOtp() async {
     final digits = _normalizeDigits(_phoneCtrl.text);
     if (digits.length != 10) {
       setState(() {
         _otpError = _isHindi
-            ? 'कृपया 10 अंकों का सही मोबाइल नंबर डालें।'
+            ? 'कृपया पूरे 10 अंकों का मोबाइल नंबर डालें।'
             : 'Please enter a valid 10-digit mobile number.';
       });
       return;
@@ -282,7 +286,9 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
             _otpSent = true;
             _phoneVerified = true;
             _otpError = null;
+            _stage = _GateStage.googleAuth;
           });
+          await _showGooglePermissionPopup();
         },
         verificationFailed: (FirebaseAuthException e) {
           if (!mounted) return;
@@ -340,12 +346,70 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
         _phoneVerified = true;
         _stage = _GateStage.googleAuth;
       });
+      await _showGooglePermissionPopup();
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _verifyingOtp = false;
         _otpError = 'OTP verify failed: $e';
       });
+    }
+  }
+
+  Future<void> _showGooglePermissionPopup() async {
+    if (!mounted || _stage != _GateStage.googleAuth) return;
+    final allowed = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: Row(
+          children: [
+            const Icon(Icons.verified_user_rounded, color: _plum),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                _isHindi ? 'Google परमिशन' : 'Google Permission',
+                style: const TextStyle(
+                  color: _plum,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 18,
+                ),
+              ),
+            ),
+          ],
+        ),
+        content: Text(
+          _isHindi
+              ? 'मोबाइल नंबर वेरिफाई हो गया है। प्रोफ़ाइल सिंक करने के लिए Google अकाउंट एक्सेस की अनुमति दें।'
+              : 'Mobile number verified. Allow Google account access to sync your profile.',
+          style: const TextStyle(color: Color(0xFF374151), fontSize: 14),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(
+              _isHindi ? 'बाद में' : 'Later',
+              style: const TextStyle(color: Color(0xFF6B7280)),
+            ),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: _plum,
+              foregroundColor: Colors.white,
+            ),
+            child: Text(_isHindi ? 'अनुमति दें' : 'Allow'),
+          ),
+        ],
+      ),
+    );
+
+    if (!mounted) return;
+    if (allowed == true) {
+      setState(() => _googlePermissionAccepted = true);
+      await _signInWithGoogle();
     }
   }
 
@@ -398,6 +462,7 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
       if (!mounted) return;
       setState(() {
         _signingGoogle = false;
+        _googlePermissionAccepted = true;
         _googleName = name;
         _googleEmail = email;
         _profileLabel = label;
@@ -419,6 +484,83 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
     setState(() => _isHindi = next);
   }
 
+  Widget _buildHeaderBrandLogo() {
+    return Image.asset(
+      'assets/images/bmt_logo.png',
+      height: 34,
+      fit: BoxFit.contain,
+      errorBuilder: (_, __, ___) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text(
+            'Book',
+            style: TextStyle(
+              color: _plum,
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(width: 3),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            decoration: BoxDecoration(
+              color: _plum,
+              borderRadius: BorderRadius.circular(5),
+            ),
+            child: const Text(
+              'my',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 13,
+                fontStyle: FontStyle.italic,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          const SizedBox(width: 3),
+          const Text(
+            'Trucks',
+            style: TextStyle(
+              color: _plum,
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLanguageFlashSwitch() {
+    return InkWell(
+      onTap: _toggleLanguage,
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF6EFF7),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: const Color(0xFFD7C4D9)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.flash_on_rounded, size: 16, color: _plum),
+            const SizedBox(width: 4),
+            Text(
+              _isHindi ? 'EN' : 'हिंदी',
+              style: const TextStyle(
+                color: _plum,
+                fontWeight: FontWeight.w800,
+                fontSize: 13,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final accent = widget.effectiveAccent == const Color(0xFF4A154B)
@@ -434,43 +576,7 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
             child: Image.asset(
               'assets/images/bmt_logo.png',
               fit: BoxFit.contain,
-              errorBuilder: (_, __, ___) => Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text(
-                    'Book ',
-                    style: TextStyle(
-                      color: _plum,
-                      fontSize: 30,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: _plum,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Text(
-                      'my',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 28,
-                        fontStyle: FontStyle.italic,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  const Text(
-                    ' Trucks',
-                    style: TextStyle(
-                      color: _plum,
-                      fontSize: 30,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ],
-              ),
+              errorBuilder: (_, __, ___) => _buildHeaderBrandLogo(),
             ),
           ),
         ),
@@ -496,55 +602,8 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    children: [
-                      const Text(
-                        'Book',
-                        style: TextStyle(
-                          color: _plum,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(width: 3),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: _plum,
-                          borderRadius: BorderRadius.circular(5),
-                        ),
-                        child: const Text(
-                          'my',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 13,
-                            fontStyle: FontStyle.italic,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 3),
-                      const Text(
-                        'Trucks',
-                        style: TextStyle(
-                          color: _plum,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ],
-                  ),
-                  TextButton(
-                    onPressed: _toggleLanguage,
-                    child: Text(
-                      _isHindi ? 'English' : 'हिंदी',
-                      style: const TextStyle(
-                        color: _plum,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 15,
-                      ),
-                    ),
-                  ),
+                  _buildHeaderBrandLogo(),
+                  _buildLanguageFlashSwitch(),
                 ],
               ),
               const SizedBox(height: 28),
@@ -561,9 +620,24 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
                 TextField(
                   controller: _phoneCtrl,
                   keyboardType: TextInputType.phone,
-                  maxLength: 13,
-                  onChanged: (_) {
-                    if (_otpError != null) setState(() => _otpError = null);
+                  maxLength: 10,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(10),
+                  ],
+                  onChanged: (val) {
+                    final clamped = _normalizeDigits(val);
+                    if (clamped != val) {
+                      _phoneCtrl.value = TextEditingValue(
+                        text: clamped,
+                        selection: TextSelection.collapsed(offset: clamped.length),
+                      );
+                    }
+                    if (_otpError != null) {
+                      setState(() => _otpError = null);
+                    } else {
+                      setState(() {});
+                    }
                   },
                   decoration: InputDecoration(
                     prefixText: '+91 ',
@@ -591,7 +665,7 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
                   ),
                 ],
                 const SizedBox(height: 14),
-                if (!_otpSent)
+                if (!_otpSent && _isTenDigits)
                   SizedBox(
                     height: 52,
                     child: ElevatedButton(
@@ -621,11 +695,15 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
                             ),
                     ),
                   )
-                else ...[
+                else if (_otpSent) ...[
                   TextField(
                     controller: _otpCtrl,
                     keyboardType: TextInputType.number,
                     maxLength: 6,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      LengthLimitingTextInputFormatter(6),
+                    ],
                     decoration: InputDecoration(
                       hintText: _isHindi ? '6 अंकों का OTP दर्ज करें' : 'Enter 6-digit OTP',
                       border: OutlineInputBorder(
@@ -668,21 +746,6 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
                     ),
                   ),
                 ],
-                const SizedBox(height: 14),
-                TextButton(
-                  onPressed: () {
-                    setState(() {
-                      _phoneVerified = true;
-                      _stage = _GateStage.googleAuth;
-                    });
-                  },
-                  child: Text(
-                    _isHindi
-                        ? 'आगे बढ़ें (Google Sign-In के लिए)'
-                        : 'Continue to Google Sign-In',
-                    style: const TextStyle(color: Color(0xFF4B5563)),
-                  ),
-                ),
               ] else ...[
                 Text(
                   _isHindi ? 'Google परमिशन / लॉगिन' : 'Google Sign-In & Permission',
@@ -695,15 +758,19 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
                 const SizedBox(height: 8),
                 Text(
                   _isHindi
-                      ? 'OTP चरण पूरा। अब अपना Google अकाउंट चुनें।'
-                      : 'Phone step complete. Select your Google account to continue.',
+                      ? 'मोबाइल नंबर वेरिफाई हो गया। अब Google परमिशन देकर आगे बढ़ें।'
+                      : 'Mobile number verified. Grant Google permission and continue.',
                   style: const TextStyle(color: Color(0xFF4B5563), fontSize: 14),
                 ),
                 const SizedBox(height: 22),
                 SizedBox(
                   height: 52,
                   child: ElevatedButton.icon(
-                    onPressed: _signingGoogle ? null : _signInWithGoogle,
+                    onPressed: _signingGoogle
+                        ? null
+                        : (_googlePermissionAccepted
+                            ? _signInWithGoogle
+                            : _showGooglePermissionPopup),
                     icon: const Icon(Icons.g_mobiledata, size: 28),
                     label: _signingGoogle
                         ? const Text('Connecting...')
@@ -738,14 +805,6 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                 ],
-                const SizedBox(height: 10),
-                TextButton(
-                  onPressed: () => setState(() => _stage = _GateStage.phoneOtp),
-                  child: Text(
-                    _isHindi ? 'मोबाइल नंबर बदलें' : 'Back to Mobile Number',
-                    style: const TextStyle(color: _plum),
-                  ),
-                ),
               ],
             ],
           ),
