@@ -129,6 +129,14 @@ enum _GateStage {
 class _BmtEntryGateState extends State<BmtEntryGate> {
   static const Color _plum = Color(0xFF4A154B);
 
+  // Project: book-my-trucks (fallback options if values.xml is missing)
+  static const String _fbProjectId = 'book-my-trucks';
+  static const String _fbSenderId = '911972950997';
+  static const String _fbBucket = 'book-my-trucks.firebasestorage.app';
+  static const String _fbApiKey = 'AIzaSyAwC6827U5zLco9XrH6RyRN5D8BdJ4mjh8';
+  static const String _webClientId =
+      '911972950997-ecl2li4pfnsp8dnsuhsmff3k2o3t4u1k.apps.googleusercontent.com';
+
   _GateStage _stage = _GateStage.splash;
   bool _isHindi = false;
   bool _firebaseReady = false;
@@ -164,6 +172,19 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
     super.dispose();
   }
 
+  String _roleAppId() {
+    switch (widget.effectiveRole) {
+      case BmtRole.admin:
+        return '1:911972950997:android:3f72f3ef6c6145608d535c';
+      case BmtRole.driver:
+        return '1:911972950997:android:268dfa4c32c1203e8d535c';
+      case BmtRole.transporter:
+        return '1:911972950997:android:85387dbb9aedc9898d535c';
+      case BmtRole.customer:
+        return '1:911972950997:android:f2dd90ac61efabd18d535c';
+    }
+  }
+
   Future<bool> _ensureFirebaseInitialized() async {
     try {
       if (Firebase.apps.isNotEmpty) {
@@ -171,7 +192,19 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
         _firebaseError = null;
         return true;
       }
-      await Firebase.initializeApp();
+      try {
+        await Firebase.initializeApp();
+      } catch (_) {
+        await Firebase.initializeApp(
+          options: FirebaseOptions(
+            apiKey: _fbApiKey,
+            appId: _roleAppId(),
+            messagingSenderId: _fbSenderId,
+            projectId: _fbProjectId,
+            storageBucket: _fbBucket,
+          ),
+        );
+      }
       _firebaseReady = true;
       _firebaseError = null;
       return true;
@@ -188,15 +221,12 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
       setState(() => _isHindi = hindi);
     }
 
-    // 1. Welcome screen (clean white background + Book my Trucks logo)
     await Future.delayed(const Duration(milliseconds: 2200));
     if (!mounted) return;
 
-    // 2. Permissions in exact order: Location -> Notification -> Contacts
     await _requestPermissionsInOrder();
     if (!mounted) return;
 
-    // 3. Firebase init + Firestore sync
     final fbOk = await _ensureFirebaseInitialized();
     if (fbOk) {
       try {
@@ -420,12 +450,21 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
     });
 
     try {
-      final googleSignIn = GoogleSignIn(scopes: ['email', 'profile']);
+      GoogleSignInAccount? account;
       try {
-        await googleSignIn.signOut();
-      } catch (_) {}
+        final gsi = GoogleSignIn(
+          serverClientId: _webClientId,
+          scopes: ['email', 'profile'],
+        );
+        try {
+          await gsi.signOut();
+        } catch (_) {}
+        account = await gsi.signIn();
+      } catch (_) {
+        final gsiFallback = GoogleSignIn(scopes: ['email', 'profile']);
+        account = await gsiFallback.signIn();
+      }
 
-      final account = await googleSignIn.signIn();
       if (account == null) {
         if (!mounted) return;
         setState(() {
@@ -472,7 +511,8 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
       if (!mounted) return;
       setState(() {
         _signingGoogle = false;
-        _googleError = 'Google Sign-In error: $e';
+        _googleError =
+            'Google Sign-In error: $e — Firebase में इस APK का SHA-1 व SHA-256 जोड़ें।';
       });
     }
   }
