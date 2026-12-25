@@ -89,6 +89,11 @@ jobs:
                   'static Future> getProfile(',
                   txt,
               )
+              txt = re.sub(
+                  r'static\s+Future\s+saveGoogleProfile\(',
+                  'static Future<void> saveGoogleProfile(',
+                  txt,
+              )
               p.write_text(txt, encoding="utf-8")
           PY
 
@@ -138,8 +143,16 @@ jobs:
           for gpath in (pathlib.Path("android/app/build.gradle"), pathlib.Path("android/app/build.gradle.kts")):
               if gpath.exists():
                   txt = gpath.read_text(encoding="utf-8")
-                  txt = re.sub(r'applicationId\s*=?\s*"[^"]+"', f'applicationId = "{app_id}"' if gpath.suffix == ".kts" else f'applicationId "{app_id}"', txt)
-                  txt = re.sub(r'namespace\s*=?\s*"[^"]+"', f'namespace = "{app_id}"' if gpath.suffix == ".kts" else f'namespace "{app_id}"', txt)
+                  txt = re.sub(
+                      r'applicationId\s*=?\s*"[^"]+"',
+                      f'applicationId = "{app_id}"' if gpath.suffix == ".kts" else f'applicationId "{app_id}"',
+                      txt,
+                  )
+                  txt = re.sub(
+                      r'namespace\s*=?\s*"[^"]+"',
+                      f'namespace = "{app_id}"' if gpath.suffix == ".kts" else f'namespace "{app_id}"',
+                      txt,
+                  )
                   txt = re.sub(r'minSdkVersion\s+\d+', 'minSdkVersion 23', txt)
                   txt = re.sub(r'minSdk\s*=?\s*\d+', 'minSdk = 23', txt)
                   gpath.write_text(txt, encoding="utf-8")
