@@ -56,7 +56,6 @@ jobs:
         run: |
           python3 - <<'PY'
           import os, shutil
-          from PIL import Image
 
           candidates = [
               "assets/images/bmt_my_icon.png",
@@ -68,30 +67,24 @@ jobs:
               print("No icon source found, skipping")
               raise SystemExit(0)
 
-          img = Image.open(src).convert("RGBA")
-          side = max(img.width, img.height)
-          sq = Image.new("RGBA", (side, side), (255, 255, 255, 255))
-          sq.paste(img, ((side - img.width) // 2, (side - img.height) // 2), img)
-
-          sizes = {
-              "mipmap-mdpi": 48,
-              "mipmap-hdpi": 72,
-              "mipmap-xhdpi": 96,
-              "mipmap-xxhdpi": 144,
-              "mipmap-xxxhdpi": 192,
-          }
+          folders = [
+              "mipmap-mdpi",
+              "mipmap-hdpi",
+              "mipmap-xhdpi",
+              "mipmap-xxhdpi",
+              "mipmap-xxxhdpi",
+          ]
           res_root = "android/app/src/main/res"
-          for folder, px in sizes.items():
+          for folder in folders:
               out_dir = os.path.join(res_root, folder)
               os.makedirs(out_dir, exist_ok=True)
-              resized = sq.resize((px, px), Image.Resampling.LANCZOS)
               for fname in ("ic_launcher.png", "ic_launcher_round.png", "ic_launcher_foreground.png"):
-                  resized.save(os.path.join(out_dir, fname))
+                  shutil.copyfile(src, os.path.join(out_dir, fname))
 
           anydpi = os.path.join(res_root, "mipmap-anydpi-v26")
           if os.path.isdir(anydpi):
               shutil.rmtree(anydpi)
-          print("Applied full-bleed launcher icons from", src)
+          print("Applied launcher icons from", src)
           PY
 
       - name: Configure app ID and label
