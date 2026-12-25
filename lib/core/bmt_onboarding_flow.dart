@@ -52,12 +52,14 @@ class BmtEntryGate extends StatefulWidget {
   final BmtRole role;
   final String title;
   final String? roleLabel;
+  final Color? accentColor;
 
   const BmtEntryGate({
     super.key,
     required this.role,
     required this.title,
     this.roleLabel,
+    this.accentColor,
   });
 
   String get effectiveLabel {
@@ -65,6 +67,8 @@ class BmtEntryGate extends StatefulWidget {
     if (r != null && r.isNotEmpty) return r;
     return title;
   }
+
+  Color get effectiveAccent => accentColor ?? BmtBrandTheme.green;
 
   @override
   State<BmtEntryGate> createState() => _BmtEntryGateState();
@@ -136,6 +140,7 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
 
   @override
   Widget build(BuildContext context) {
+    final accent = widget.effectiveAccent;
     if (_checking) {
       return Scaffold(
         backgroundColor: Colors.white,
@@ -146,14 +151,14 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
               Image.asset(
                 'assets/images/bmt_logo.png',
                 width: 150,
-                errorBuilder: (_, __, ___) => const Icon(
+                errorBuilder: (_, __, ___) => Icon(
                   Icons.local_shipping_rounded,
                   size: 72,
-                  color: BmtBrandTheme.green,
+                  color: accent,
                 ),
               ),
               const SizedBox(height: 16),
-              const CircularProgressIndicator(color: BmtBrandTheme.green),
+              CircularProgressIndicator(color: accent),
             ],
           ),
         ),
@@ -219,7 +224,7 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
                 FilledButton(
                   onPressed: _completeKyc,
                   style: FilledButton.styleFrom(
-                    backgroundColor: BmtBrandTheme.green,
+                    backgroundColor: accent,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
                   child: const Text('VERIFY & CONTINUE'),
