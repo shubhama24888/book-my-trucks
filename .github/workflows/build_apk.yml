@@ -192,10 +192,10 @@ jobs:
           (v31_dir / "styles.xml").write_text(v31_xml, encoding="utf-8")
           PY
 
-      - name: Configure app ID, label, permissions, Firebase fallback values, Google Services plugin, and v2 embedding
+      - name: Configure app ID, label, permissions, Firebase XML fallback, Google Services plugin, and v2 embedding
         run: |
           python3 - <<'PY'
-          import json, pathlib, re
+          import json, pathlib, re, xml.sax.saxutils as saxutils
 
           app_id = "${{ matrix.app_id }}"
           app_name = "${{ matrix.app_name }}"
@@ -225,9 +225,8 @@ jobs:
                       rtxt = rtxt.replace("dependencies {\n", "dependencies {\n" + line, 1)
                       rpath.write_text(rtxt, encoding="utf-8")
 
-          # 2. Extract matching client from google-services.json for resValue fallback
+          # 2. Extract matching client from google-services.json and write XML fallback safely
           gs_path = pathlib.Path("android/app/google-services.json")
-          fb_res = {}
           if gs_path.exists():
               try:
                   gs = json.loads(gs_path.read_text(encoding="utf-8"))
@@ -244,19 +243,29 @@ jobs:
                       (o.get("client_id", "") for o in oauth_clients if o.get("client_type") == 3),
                       "",
                   )
-                  fb_res = {
+                  pairs = {
                       "google_app_id": mobilesdk_id,
                       "google_api_key": api_key,
                       "gcm_defaultSenderId": pinfo.get("project_number", ""),
                       "default_web_client_id": web_client,
                       "firebase_database_url": pinfo.get("firebase_url", ""),
                       "google_storage_bucket": pinfo.get("storage_bucket", ""),
-                      "project_id": pinfo.get("project_id", ""),
+                      "google_project_id": pinfo.get("project_id", ""),
                   }
+                  xml_lines = ['<?xml version="1.0" encoding="utf-8"?>', "<resources>"]
+                  for k, v in pairs.items():
+                      if v:
+                          esc = saxutils.escape(str(v))
+                          xml_lines.append(f'    <string name="{k}" translatable="false">{esc}</string>')
+                  xml_lines.append("</resources>")
+                  xml_lines.append("")
+                  val_dir = pathlib.Path("android/app/src/main/res/values")
+                  val_dir.mkdir(parents=True, exist_ok=True)
+                  (val_dir / "bmt_firebase_fallback.xml").write_text("\n".join(xml_lines), encoding="utf-8")
               except Exception:
-                  fb_res = {}
+                  pass
 
-          # 3. Update app-level build.gradle(.kts)
+          # 3. Update app-level build.gradle(.kts) without resValue
           for gpath in (pathlib.Path("android/app/build.gradle"), pathlib.Path("android/app/build.gradle.kts")):
               if gpath.exists():
                   txt = gpath.read_text(encoding="utf-8")
@@ -267,6 +276,11 @@ jobs:
                   txt = re.sub(r'namespace\s*=?\s*"[^"]+"', ns_repl, txt)
                   txt = re.sub(r'minSdkVersion\s+\d+', 'minSdkVersion 23', txt)
                   txt = re.sub(r'minSdk\s*=?\s*\d+', 'minSdk = 23', txt)
+
+                  # Remove any previously injected resValue lines that cause AGP errors
+                  txt = re.sub(r'\n?// BMT_FIREBASE_RES_INJECTED[^\n]*\n', '\n', txt)
+                  txt = re.sub(r'^\s*android\.defaultConfig\.resValue\([^\n]+\n', '', txt, flags=re.MULTILINE)
+                  txt = re.sub(r'^\s*resValue\s+"string"[^\n]+\n', '', txt, flags=re.MULTILINE)
 
                   if "com.google.gms.google-services" not in txt:
                       if "plugins {" in txt:
@@ -283,19 +297,6 @@ jobs:
                               else "\napply plugin: 'com.google.gms.google-services'\n"
                           )
                           txt = txt + apply_line
-
-                  if fb_res.get("google_app_id") and "BMT_FIREBASE_RES_INJECTED" not in txt:
-                      lines = ["\n// BMT_FIREBASE_RES_INJECTED"]
-                      for k, v in fb_res.items():
-                          if v:
-                              if is_kts:
-                                  lines.append(f'android.defaultConfig.resValue("string", "{k}", "{v}")')
-                              else:
-                                  lines.append(f'        resValue "string", "{k}", "{v}"')
-                      if is_kts:
-                          txt = txt + "\n".join(lines) + "\n"
-                      elif "defaultConfig {" in txt:
-                          txt = txt.replace("defaultConfig {\n", "defaultConfig {\n" + "\n".join(lines) + "\n", 1)
 
                   if "checkReleaseBuilds" not in txt:
                       lint_block = (
