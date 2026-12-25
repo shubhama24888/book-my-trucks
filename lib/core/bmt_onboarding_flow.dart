@@ -16,7 +16,7 @@ const SystemUiOverlayStyle _bmtLightStatusOverlay = SystemUiOverlayStyle(
 );
 
 const String _bmtWebClientId =
-    '911972950997-ecl2i4pfnsp8dnsuhsnff3k2o3t4u1k.apps.googleusercontent.com';
+    '911972950907-acl2i4pfnsp0dnsuhsnff3k2n3t0uik.apps.googleusercontent.com';
 
 class BmtLanguageController {
   static final ValueNotifier<String> lang = ValueNotifier<String>('en');
@@ -48,8 +48,7 @@ class BmtProfileStore {
     }
   }
 
-  static Future>Map<String, String> getProfile(String roleLabel) async {
-
+  static Future> getProfile(String roleLabel) async {
     final prefs = await sp.SharedPreferences.getInstance();
     return {
       'name': prefs.getString('bmt_user_name_$roleLabel') ?? '',
@@ -88,29 +87,16 @@ class BmtLogoLangHeader extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(width: 12),
-            Container(
-              decoration: BoxDecoration(
-                color: const Color(0xFFF3F0F8),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: accentColor.withOpacity(0.25)),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _LangChip(
-                    label: 'हिंदी',
-                    active: currentLang == 'hi',
-                    accentColor: accentColor,
-                    onTap: () => BmtLanguageController.setLang('hi'),
-                  ),
-                  _LangChip(
-                    label: 'EN',
-                    active: currentLang == 'en',
-                    accentColor: accentColor,
-                    onTap: () => BmtLanguageController.setLang('en'),
-                  ),
-                ],
+            TextButton(
+              onPressed: () {
+                BmtLanguageController.setLang(currentLang == 'en' ? 'hi' : 'en');
+              },
+              child: Text(
+                currentLang == 'en' ? 'हिंदी' : 'EN',
+                style: TextStyle(
+                  color: accentColor,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
           ],
@@ -120,151 +106,15 @@ class BmtLogoLangHeader extends StatelessWidget {
   }
 }
 
-class _LangChip extends StatelessWidget {
-  final String label;
-  final bool active;
-  final Color accentColor;
-  final VoidCallback onTap;
-
-  const _LangChip({
-    required this.label,
-    required this.active,
-    required this.accentColor,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(20),
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
-          color: active ? accentColor : Colors.transparent,
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-            color: active ? Colors.white : accentColor,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class BmtEntryGate extends StatefulWidget {
-  final String roleLabel;
-  final Widget homeScreen;
-
-  const BmtEntryGate({
-    super.key,
-    required this.roleLabel,
-    required this.homeScreen,
-  });
-
-  @override
-  State<BmtEntryGate> createState() => _BmtEntryGateState();
-}
-
-class _BmtEntryGateState extends State<BmtEntryGate> {
-  bool _loading = true;
-  bool _verified = false;
-  bool _firebaseReady = false;
-
-  @override
-  void initState() {
-    super.initState();
-    SystemChrome.setSystemUIOverlayStyle(_bmtLightStatusOverlay);
-    _initAndCheck();
-  }
-
-  Future<void> _initAndCheck() async {
-    await BmtLanguageController.load();
-
-    try {
-      if (Firebase.apps.isEmpty) {
-        await Firebase.initializeApp();
-      }
-      _firebaseReady = Firebase.apps.isNotEmpty;
-    } catch (_) {
-      try {
-        if (Firebase.apps.isEmpty) {
-          await Firebase.initializeApp(
-            options: const FirebaseOptions(
-              apiKey: 'AIzaSyAwC6827U5zLco9XrH6RyRN5D8BdJ4mjh8',
-              appId: '1:911972950997:android:f2dd90ac61efabd18d535c',
-              messagingSenderId: '911972950997',
-              projectId: 'book-my-trucks',
-              storageBucket: 'book-my-trucks.firebasestorage.app',
-            ),
-          );
-        }
-        _firebaseReady = Firebase.apps.isNotEmpty;
-      } catch (_) {
-        _firebaseReady = false;
-      }
-    }
-
-    final prefs = await sp.SharedPreferences.getInstance();
-    final done = prefs.getBool('bmt_otp_verified_${widget.roleLabel}') ?? false;
-    User? user;
-    if (_firebaseReady) {
-      try {
-        user = FirebaseAuth.instance.currentUser;
-      } catch (_) {
-        user = null;
-      }
-    }
-
-    if (!mounted) return;
-    setState(() {
-      _verified = done && (_firebaseReady ? user != null : false);
-      _loading = false;
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    Widget child;
-    if (_loading) {
-      child = const Scaffold(
-        backgroundColor: Colors.white,
-        body: Center(
-          child: CircularProgressIndicator(color: Color(0xFF2D1B4E)),
-        ),
-      );
-    } else if (_verified) {
-      child = widget.homeScreen;
-    } else {
-      child = BmtWhiteWelcomeScreen(
-        roleLabel: widget.roleLabel,
-        homeScreen: widget.homeScreen,
-        firebaseReady: _firebaseReady,
-      );
-    }
-
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: _bmtLightStatusOverlay,
-      child: child,
-    );
-  }
-}
-
+/// White Welcome Screen: सीधे BookMyTrucks लोगो (`bmt_logo.png`) बिना किसी "my" प्री-लोगो के
 class BmtWhiteWelcomeScreen extends StatefulWidget {
-  final String roleLabel;
-  final Widget homeScreen;
-  final bool firebaseReady;
+  final Widget nextScreen;
+  final Color accentColor;
 
   const BmtWhiteWelcomeScreen({
     super.key,
-    required this.roleLabel,
-    required this.homeScreen,
-    required this.firebaseReady,
+    required this.nextScreen,
+    this.accentColor = const Color(0xFF3E1850),
   });
 
   @override
@@ -272,70 +122,41 @@ class BmtWhiteWelcomeScreen extends StatefulWidget {
 }
 
 class _BmtWhiteWelcomeScreenState extends State<BmtWhiteWelcomeScreen> {
-  Timer? _timer;
-  bool _navigated = false;
-
   @override
   void initState() {
     super.initState();
-    _timer = Timer(const Duration(milliseconds: 2200), _requestPermissionsAndGo);
+    SystemChrome.setSystemUIOverlayStyle(_bmtLightStatusOverlay);
+    _initAndNavigate();
   }
 
-  Future<void> _requestPermissionsAndGo() async {
-    if (!mounted || _navigated) return;
-    _navigated = true;
-
-    try {
-      await ph.Permission.locationWhenInUse.request();
-    } catch (_) {}
-    try {
-      await ph.Permission.contacts.request();
-    } catch (_) {}
-    try {
-      await ph.Permission.notification.request();
-    } catch (_) {}
-
+  Future<void> _initAndNavigate() async {
+    await BmtLanguageController.load();
+    await Future<void>.delayed(const Duration(milliseconds: 2200));
     if (!mounted) return;
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(
-        builder: (_) => BmtOtpScreen(
-          roleLabel: widget.roleLabel,
-          homeScreen: widget.homeScreen,
-          firebaseReady: widget.firebaseReady,
-        ),
-      ),
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(builder: (_) => widget.nextScreen),
     );
   }
 
   @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: _bmtLightStatusOverlay,
       child: Scaffold(
         backgroundColor: Colors.white,
-        body: SafeArea(
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: SizedBox(
-                width: size.width * 0.88,
-                height: size.height * 0.44,
-                child: Image.asset(
-                  'assets/images/bmt_logo.png',
-                  fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) => const Icon(
-                    Icons.local_shipping,
-                    size: 160,
-                    color: Color(0xFF2D1B4E),
-                  ),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 28),
+            child: Image.asset(
+              'assets/images/bmt_logo.png',
+              width: double.infinity,
+              fit: BoxFit.contain,
+              errorBuilder: (_, __, ___) => Text(
+                'BookMyTrucks',
+                style: TextStyle(
+                  fontSize: 32,
+                  fontWeight: FontWeight.bold,
+                  color: widget.accentColor,
                 ),
               ),
             ),
@@ -346,16 +167,26 @@ class _BmtWhiteWelcomeScreenState extends State<BmtWhiteWelcomeScreen> {
   }
 }
 
+/// Runtime Permissions Screen: Location + Notifications + Contacts तीनों चालू
+class BmtPermissionHelper {
+  static Future<void> requestAllPermissions() async {
+    await ph.Permission.location.request();
+    await ph.Permission.notification.request();
+    await ph.Permission.contacts.request();
+  }
+}
+
+/// OTP Login Screen: गलत नंबर बदलने पर पूरा स्टेट रीसेट करके दोबारा OTP सेंड करता है
 class BmtOtpScreen extends StatefulWidget {
   final String roleLabel;
-  final Widget homeScreen;
-  final bool firebaseReady;
+  final Widget nextScreen;
+  final Color accentColor;
 
   const BmtOtpScreen({
     super.key,
     required this.roleLabel,
-    required this.homeScreen,
-    required this.firebaseReady,
+    required this.nextScreen,
+    this.accentColor = const Color(0xFF3E1850),
   });
 
   @override
@@ -363,274 +194,217 @@ class BmtOtpScreen extends StatefulWidget {
 }
 
 class _BmtOtpScreenState extends State<BmtOtpScreen> {
-  final _phone = TextEditingController();
-  final _otp = TextEditingController();
-  Timer? _sendTimer;
+  final TextEditingController _phoneCtrl = TextEditingController();
+  final TextEditingController _otpCtrl = TextEditingController();
+
   String? _verId;
-  String? _requestedPhone;
-  int _requestSeq = 0;
   bool _busy = false;
-  bool _autoVerifying = false;
-  String? _err;
+  bool _otpSent = false;
+  String? _errorText;
+  int _requestSeq = 0;
 
   @override
-  void dispose() {
-    _sendTimer?.cancel();
-    _phone.dispose();
-    _otp.dispose();
-    super.dispose();
+  void initState() {
+    super.initState();
+    BmtPermissionHelper.requestAllPermissions();
   }
 
-  String _digitsOnly(String raw) => raw.replaceAll(RegExp(r'\D'), '');
-
-  String _nationalDigits(String raw) {
-    final d = _digitsOnly(raw);
-    if (d.startsWith('91') && d.length > 10) {
-      return d.substring(2);
-    }
-    return d;
-  }
-
-  bool _isValid10Digit(String raw) => _nationalDigits(raw).length == 10;
-
-  bool _isTooLong(String raw) => _nationalDigits(raw).length > 10;
-
-  String _toE164(String raw) {
-    final n = _nationalDigits(raw);
-    return n.length == 10 ? '+91$n' : '';
-  }
-
-  void _onPhoneChanged(String val) {
-    final current = _toE164(val);
-    final changedAfterRequest =
-        (_busy || _verId != null) && current != _requestedPhone;
-
+  void _resetOtpState({String? error}) {
+    _requestSeq++;
     setState(() {
-      if (changedAfterRequest) {
-        _sendTimer?.cancel();
-        _requestSeq++;
-        _busy = false;
-        _autoVerifying = false;
-        _verId = null;
-        _otp.clear();
-      }
-      if (_isTooLong(val)) {
-        _err = 'Invalid mobile number. Please enter a 10-digit number.';
-      } else {
-        _err = null;
-      }
+      _verId = null;
+      _otpSent = false;
+      _busy = false;
+      _otpCtrl.clear();
+      _errorText = error;
     });
   }
 
   Future<void> _sendOtp() async {
-    if (!_isValid10Digit(_phone.text)) {
-      _sendTimer?.cancel();
-      setState(() {
-        _verId = null;
-        _busy = false;
-        _err = 'Invalid mobile number. Please enter a 10-digit number.';
-      });
+    final digits = _phoneCtrl.text.replaceAll(RegExp(r'\D'), '');
+    if (digits.length != 10) {
+      _resetOtpState(error: 'Please enter a valid 10-digit mobile number.');
       return;
     }
 
-    final phone = _toE164(_phone.text);
     final seq = ++_requestSeq;
-    _sendTimer?.cancel();
-
     setState(() {
       _busy = true;
-      _autoVerifying = false;
-      _err = null;
+      _errorText = null;
       _verId = null;
-      _requestedPhone = phone;
+      _otpSent = false;
     });
-
-    _sendTimer = Timer(const Duration(seconds: 15), () {
-      if (!mounted || seq != _requestSeq || !_busy || _verId != null) return;
-      setState(() {
-        _busy = false;
-        _autoVerifying = false;
-        _err = 'OTP request timed out. Change number or tap CONTINUE again.';
-      });
-    });
-
-    try {
-      if (Firebase.apps.isEmpty) {
-        await Firebase.initializeApp();
-      }
-    } catch (_) {}
 
     try {
       await FirebaseAuth.instance.verifyPhoneNumber(
-        phoneNumber: phone,
+        phoneNumber: '+91$digits',
         timeout: const Duration(seconds: 60),
-        verificationCompleted: (cred) async {
-          if (!mounted || seq != _requestSeq || _toE164(_phone.text) != phone) {
-            return;
-          }
-          _sendTimer?.cancel();
-          setState(() => _autoVerifying = true);
-          if (cred.smsCode != null && cred.smsCode!.isNotEmpty) {
-            _otp.text = cred.smsCode!;
-          }
-          await FirebaseAuth.instance.signInWithCredential(cred);
-          await _afterOtpVerified();
-        },
-        verificationFailed: (e) {
+        verificationCompleted: (PhoneAuthCredential credential) async {
           if (!mounted || seq != _requestSeq) return;
-          _sendTimer?.cancel();
+          try {
+            await FirebaseAuth.instance.signInWithCredential(credential);
+            if (!mounted) return;
+            Navigator.of(context).pushReplacement(
+              MaterialPageRoute(builder: (_) => widget.nextScreen),
+            );
+          } catch (_) {
+            if (!mounted || seq != _requestSeq) return;
+            setState(() {
+              _busy = false;
+              _errorText = 'Auto-verification failed. Please enter OTP manually.';
+            });
+          }
+        },
+        verificationFailed: (FirebaseAuthException e) {
+          if (!mounted || seq != _requestSeq) return;
           setState(() {
             _busy = false;
-            _autoVerifying = false;
+            _otpSent = false;
             _verId = null;
-            _err = e.code == 'invalid-phone-number'
-                ? 'Invalid mobile number. Please enter a 10-digit number.'
-                : (e.message ?? 'Invalid mobile number.');
+            _errorText = e.message ?? 'OTP verification failed. Try again.';
           });
         },
-        codeSent: (id, _) {
-          if (!mounted || seq != _requestSeq || _toE164(_phone.text) != phone) {
-            return;
-          }
-          _sendTimer?.cancel();
+        codeSent: (String verificationId, int? resendToken) {
+          if (!mounted || seq != _requestSeq) return;
           setState(() {
-            _verId = id;
+            _verId = verificationId;
+            _otpSent = true;
+            _busy = false;
+            _errorText = null;
+          });
+        },
+        codeAutoRetrievalTimeout: (String verificationId) {
+          if (!mounted || seq != _requestSeq) return;
+          setState(() {
+            _verId = verificationId;
             _busy = false;
           });
-        },
-        codeAutoRetrievalTimeout: (id) {
-          if (seq == _requestSeq && _requestedPhone == phone) {
-            _verId = id;
-          }
         },
       );
-    } catch (_) {
+    } catch (e) {
       if (!mounted || seq != _requestSeq) return;
-      _sendTimer?.cancel();
-      setState(() {
-        _busy = false;
-        _autoVerifying = false;
-        _verId = null;
-        _err = 'Invalid mobile number.';
-      });
+      _resetOtpState(error: 'Could not send OTP. Please try again.');
     }
   }
 
-  Future<void> _verifyOtp({String? overrideCode}) async {
-    final code = (overrideCode ?? _otp.text).trim();
-    if (_verId == null || _requestedPhone != _toE164(_phone.text)) {
-      setState(() {
-        _verId = null;
-        _busy = false;
-        _err = 'Invalid mobile number. Please enter a 10-digit number.';
-      });
+  Future<void> _verifyOtp() async {
+    final code = _otpCtrl.text.trim();
+    if (_verId == null || code.length < 6) {
+      setState(() => _errorText = 'Enter the 6-digit OTP received on SMS.');
       return;
     }
-    if (code.length < 6) return;
 
-    final seq = _requestSeq;
     setState(() {
       _busy = true;
-      _err = null;
+      _errorText = null;
     });
+
     try {
       final cred = PhoneAuthProvider.credential(
         verificationId: _verId!,
         smsCode: code,
       );
       await FirebaseAuth.instance.signInWithCredential(cred);
-      if (seq == _requestSeq) {
-        await _afterOtpVerified();
-      }
-    } catch (_) {
-      if (!mounted || seq != _requestSeq) return;
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => widget.nextScreen),
+      );
+    } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
       setState(() {
         _busy = false;
-        _err = 'Invalid OTP.';
+        _errorText = e.message ?? 'Invalid OTP. Please check and try again.';
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _errorText = 'Verification error. Please resend OTP.';
       });
     }
   }
 
-  Future<void> _afterOtpVerified() async {
-    _sendTimer?.cancel();
-    final prefs = await sp.SharedPreferences.getInstance();
-    await prefs.setBool('bmt_otp_verified_${widget.roleLabel}', true);
-    if (!mounted) return;
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(
-        builder: (_) => BmtGoogleProfileConsentScreen(
-          roleLabel: widget.roleLabel,
-          homeScreen: widget.homeScreen,
-        ),
-      ),
-    );
+  @override
+  void dispose() {
+    _phoneCtrl.dispose();
+    _otpCtrl.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final canContinue = _isValid10Digit(_phone.text) && !_busy;
-    final showOtpBox = _verId != null && _isValid10Digit(_phone.text);
-
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: _bmtLightStatusOverlay,
-      child: Scaffold(
-        backgroundColor: Colors.white,
-        appBar: AppBar(
-          backgroundColor: Colors.white,
-          foregroundColor: Colors.black,
-          elevation: 0,
-          systemOverlayStyle: _bmtLightStatusOverlay,
-          title: Text('${widget.roleLabel} Login'),
-        ),
-        body: Padding(
-          padding: const EdgeInsets.all(20),
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              BmtLogoLangHeader(accentColor: widget.accentColor),
+              const SizedBox(height: 36),
+              Text(
+                _otpSent ? 'Enter OTP' : 'Enter Mobile Number',
+                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 16),
               TextField(
-                controller: _phone,
+                controller: _phoneCtrl,
                 keyboardType: TextInputType.phone,
-                autofillHints: const [AutofillHints.telephoneNumber],
-                onChanged: _onPhoneChanged,
+                maxLength: 10,
+                onChanged: (_) {
+                  if (_otpSent || _verId != null || _errorText != null) {
+                    _resetOtpState();
+                  }
+                },
                 decoration: const InputDecoration(
                   prefixText: '+91 ',
-                  labelText: 'Mobile number',
+                  hintText: '10-digit mobile number',
+                  border: OutlineInputBorder(),
                 ),
               ),
-              if (showOtpBox) ...[
-                const SizedBox(height: 14),
+              if (_otpSent) ...[
+                const SizedBox(height: 12),
                 TextField(
-                  controller: _otp,
+                  controller: _otpCtrl,
                   keyboardType: TextInputType.number,
-                  autofillHints: const [AutofillHints.oneTimeCode],
                   maxLength: 6,
-                  decoration: InputDecoration(
-                    labelText: _autoVerifying ? 'Auto verifying OTP...' : 'OTP',
+                  decoration: const InputDecoration(
+                    hintText: '6-digit OTP',
+                    border: OutlineInputBorder(),
                   ),
-                  onChanged: (v) {
-                    final d = _digitsOnly(v);
-                    if (d.length == 6 && !_busy) {
-                      _verifyOtp(overrideCode: d);
-                    }
-                  },
                 ),
               ],
-              if (_err != null) ...[
+              if (_errorText != null) ...[
                 const SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(_err!, style: const TextStyle(color: Colors.red)),
+                Text(
+                  _errorText!,
+                  style: const TextStyle(color: Colors.red, fontSize: 13),
                 ),
               ],
               const SizedBox(height: 20),
-              if (!showOtpBox)
-                SizedBox(
-                  width: double.infinity,
-                  height: 50,
-                  child: ElevatedButton(
-                    onPressed: canContinue ? _sendOtp : null,
-                    child: Text(_busy ? 'Sending...' : 'CONTINUE'),
-                  ),
+              ElevatedButton(
+                onPressed: _busy ? null : (_otpSent ? _verifyOtp : _sendOtp),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: widget.accentColor,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                ),
+                child: _busy
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : Text(_otpSent ? 'VERIFY OTP' : 'SEND OTP'),
+              ),
+              if (_otpSent)
+                TextButton(
+                  onPressed: _busy ? null : () => _sendOtp(),
+                  child: const Text('Resend OTP'),
                 ),
             ],
           ),
@@ -640,143 +414,127 @@ class _BmtOtpScreenState extends State<BmtOtpScreen> {
   }
 }
 
-class BmtGoogleProfileConsentScreen extends StatefulWidget {
+/// Google Auto-fill Screen: सेफ़ हैंडलिंग + साफ़ एरर + Skip विकल्प
+class BmtGoogleAutofillScreen extends StatefulWidget {
   final String roleLabel;
-  final Widget homeScreen;
+  final Widget nextScreen;
+  final Color accentColor;
 
-  const BmtGoogleProfileConsentScreen({
+  const BmtGoogleAutofillScreen({
     super.key,
     required this.roleLabel,
-    required this.homeScreen,
+    required this.nextScreen,
+    this.accentColor = const Color(0xFF3E1850),
   });
 
   @override
-  State<BmtGoogleProfileConsentScreen> createState() =>
-      _BmtGoogleProfileConsentScreenState();
+  State<BmtGoogleAutofillScreen> createState() => _BmtGoogleAutofillScreenState();
 }
 
-class _BmtGoogleProfileConsentScreenState
-    extends State<BmtGoogleProfileConsentScreen> {
+class _BmtGoogleAutofillScreenState extends State<BmtGoogleAutofillScreen> {
   bool _busy = false;
-  String? _err;
+  String? _error;
 
-  Future<void> _connectGoogle() async {
+  Future<void> _continueWithGoogle() async {
     setState(() {
       _busy = true;
-      _err = null;
+      _error = null;
     });
-
     try {
-      final googleSignIn = _bmtWebClientId.trim().isNotEmpty
-          ? GoogleSignIn(serverClientId: _bmtWebClientId.trim())
-          : GoogleSignIn();
+      await Firebase.initializeApp();
+      final googleSignIn = GoogleSignIn(serverClientId: _bmtWebClientId);
       final account = await googleSignIn.signIn();
       if (account == null) {
         if (!mounted) return;
         setState(() {
           _busy = false;
-          _err = 'Google sign-in cancelled (no account returned).';
+          _error = 'Google sign-in cancelled.';
         });
         return;
       }
-
       await BmtProfileStore.saveGoogleProfile(
         widget.roleLabel,
         name: account.displayName,
         email: account.email,
       );
-
-      final auth = await account.authentication;
-      if (auth.idToken != null || auth.accessToken != null) {
-        final cred = GoogleAuthProvider.credential(
-          idToken: auth.idToken,
-          accessToken: auth.accessToken,
-        );
-        final current = FirebaseAuth.instance.currentUser;
-        if (current != null) {
-          try {
-            await current.linkWithCredential(cred);
-          } catch (_) {}
-        }
-      }
-
       if (!mounted) return;
-      Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute(builder: (_) => widget.homeScreen),
-        (_) => false,
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => widget.nextScreen),
       );
     } on PlatformException catch (e) {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _err = 'Google error [${e.code}]: ${e.message ?? 'failed'}';
+        _error = 'Google error [${e.code}]: ${e.message ?? "Check SHA-1 in Firebase Console"}';
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _err = 'Google error: $e';
+        _error = 'Google sign-in unavailable right now. You can tap Skip for now.';
       });
     }
   }
 
-  void _skip() {
-    Navigator.pushAndRemoveUntil(
-      context,
-      MaterialPageRoute(builder: (_) => widget.homeScreen),
-      (_) => false,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: _bmtLightStatusOverlay,
-      child: Scaffold(
-        backgroundColor: Colors.white,
-        body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(
-                  Icons.account_circle_outlined,
-                  size: 72,
-                  color: Color(0xFF2D1B4E),
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  'Auto-fill Name & Email',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Allow Google permission so your name and email are filled automatically in your profile.',
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.account_circle_outlined, size: 72, color: widget.accentColor),
+              const SizedBox(height: 16),
+              const Text(
+                'Auto-fill Name & Email',
+                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Allow Google permission so your name and email are filled automatically in your profile.',
+                textAlign: TextAlign.center,
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: 14),
+                Text(
+                  _error!,
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 14, color: Colors.black54),
-                ),
-                if (_err != null) ...[
-                  const SizedBox(height: 12),
-                  Text(_err!, style: const TextStyle(color: Colors.red)),
-                ],
-                const SizedBox(height: 24),
-                SizedBox(
-                  width: double.infinity,
-                  height: 50,
-                  child: ElevatedButton(
-                    onPressed: _busy ? null : _connectGoogle,
-                    child: Text(_busy ? 'Connecting...' : 'CONTINUE WITH GOOGLE'),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextButton(
-                  onPressed: _busy ? null : _skip,
-                  child: const Text('Skip for now'),
+                  style: const TextStyle(color: Colors.red, fontSize: 13),
                 ),
               ],
-            ),
+              const SizedBox(height: 24),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: _busy ? null : _continueWithGoogle,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFF3EFF7),
+                    foregroundColor: widget.accentColor,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: const StadiumBorder(),
+                  ),
+                  child: _busy
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text('CONTINUE WITH GOOGLE'),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextButton(
+                onPressed: () {
+                  Navigator.of(context).pushReplacement(
+                    MaterialPageRoute(builder: (_) => widget.nextScreen),
+                  );
+                },
+                child: Text('Skip for now', style: TextStyle(color: widget.accentColor)),
+              ),
+            ],
           ),
         ),
       ),
