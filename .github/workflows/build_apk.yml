@@ -87,7 +87,7 @@ jobs:
           print("Applied launcher icons from", src)
           PY
 
-      - name: Configure app ID and label
+      - name: Configure app ID, label, and Android v2 embedding
         run: |
           python3 - <<'PY'
           import pathlib, re
@@ -105,7 +105,24 @@ jobs:
           if manifest_path.exists():
               txt = manifest_path.read_text(encoding="utf-8")
               txt = re.sub(r'android:label="[^"]+"', f'android:label="{app_name}"', txt, count=1)
+              if 'name="flutterEmbedding"' not in txt:
+                  meta = '        <meta-data\n            android:name="flutterEmbedding"\n            android:value="2" />\n'
+                  txt = txt.replace('</application>', meta + '    </application>', 1)
+              else:
+                  txt = re.sub(
+                      r'(android:name="flutterEmbedding"\s+android:value=")[^"]+(")',
+                      r'\g<1>2\g<2>',
+                      txt,
+                  )
               manifest_path.write_text(txt, encoding="utf-8")
+
+          for kt_path in pathlib.Path("android/app/src/main/kotlin").rglob("MainActivity.kt"):
+              pkg_match = re.search(r'^\s*package\s+([^\s;]+)', kt_path.read_text(encoding="utf-8"), re.M)
+              pkg = pkg_match.group(1) if pkg_match else app_id
+              kt_path.write_text(
+                  f'package {pkg}\n\nimport io.flutter.embedding.android.FlutterActivity\n\nclass MainActivity : FlutterActivity()\n',
+                  encoding="utf-8",
+              )
           PY
 
       - name: Build Release APK
