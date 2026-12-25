@@ -1,13 +1,18 @@
 import 'package:flutter/material.dart';
+import 'core/bmt_onboarding_flow.dart';
 import 'core/bmt_suite_core.dart';
 
 void main() => runApp(
       MaterialApp(
         debugShowCheckedModeBanner: false,
         theme: BmtBrandTheme.lightTheme(),
-        home: const BmtRoleShell(
-          role: BmtRole.driver,
-          title: 'BMT Driver',
+        home: BmtEntryGate(
+          roleLabel: 'Driver',
+          accentColor: BmtBrandTheme.green,
+          homeScreen: const BmtRoleShell(
+            role: BmtRole.driver,
+            title: 'BMT Driver',
+          ),
         ),
       ),
     );
