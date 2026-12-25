@@ -1,4 +1,4 @@
-name: Build BMT Release APKs
+name: Build BMT Release APK
 
 on:
   push:
