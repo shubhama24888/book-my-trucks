@@ -90,14 +90,15 @@ jobs:
           flutter pub get
           grep -q "cloud_firestore" pubspec.yaml || echo "WARNING: cloud_firestore missing in pubspec.yaml"
 
-      - name: Apply launcher icons and clean white splash
+      - name: Apply full-bleed my-truck launcher icons and clean white splash
         run: |
           python3 - <<'PY'
           import os, shutil, pathlib, struct, zlib
 
           candidates = [
-              "assets/images/bmt_logo.png",
+              "assets/images/bmt_app_icon.png",
               "assets/images/app_icon.png",
+              "assets/images/bmt_logo.png",
           ]
           src = next((p for p in candidates if os.path.exists(p)), None)
 
@@ -128,7 +129,7 @@ jobs:
 
           pil_ok = False
           try:
-              from PIL import Image
+              from PIL import Image, ImageOps
               pil_ok = True
           except Exception:
               pil_ok = False
@@ -142,8 +143,9 @@ jobs:
                   out_path = out_dir / fname
                   if src and pil_ok:
                       try:
-                          im = Image.open(src).convert("RGBA").resize((px, px))
-                          im.save(out_path, format="PNG")
+                          im = Image.open(src).convert("RGBA")
+                          fitted = ImageOps.fit(im, (px, px), method=Image.Resampling.LANCZOS)
+                          fitted.save(out_path, format="PNG")
                           continue
                       except Exception:
                           pass
@@ -190,38 +192,71 @@ jobs:
           (v31_dir / "styles.xml").write_text(v31_xml, encoding="utf-8")
           PY
 
-      - name: Configure app ID, label, permissions, Google Services plugin, lint bypass, and Android v2 embedding
+      - name: Configure app ID, label, permissions, Firebase fallback values, Google Services plugin, and v2 embedding
         run: |
           python3 - <<'PY'
-          import pathlib, re
+          import json, pathlib, re
 
           app_id = "${{ matrix.app_id }}"
           app_name = "${{ matrix.app_name }}"
 
-          # 1. Ensure Google Services Gradle plugin is declared in settings.gradle(.kts) or root build.gradle(.kts)
+          # 1. Declare Google Services Gradle plugin if missing
           for spath in (pathlib.Path("android/settings.gradle"), pathlib.Path("android/settings.gradle.kts")):
               if spath.exists():
                   stxt = spath.read_text(encoding="utf-8")
                   if "com.google.gms.google-services" not in stxt and "plugins {" in stxt:
-                      if spath.suffix == ".kts":
-                          plugin_line = '    id("com.google.gms.google-services") version "4.4.2" apply false\n'
-                      else:
-                          plugin_line = '    id "com.google.gms.google-services" version "4.4.2" apply false\n'
-                      stxt = stxt.replace("plugins {\n", "plugins {\n" + plugin_line, 1)
+                      line = (
+                          '    id("com.google.gms.google-services") version "4.4.2" apply false\n'
+                          if spath.suffix == ".kts"
+                          else '    id "com.google.gms.google-services" version "4.4.2" apply false\n'
+                      )
+                      stxt = stxt.replace("plugins {\n", "plugins {\n" + line, 1)
                       spath.write_text(stxt, encoding="utf-8")
 
           for rpath in (pathlib.Path("android/build.gradle"), pathlib.Path("android/build.gradle.kts")):
               if rpath.exists():
                   rtxt = rpath.read_text(encoding="utf-8")
                   if "com.google.gms:google-services" not in rtxt and "dependencies {" in rtxt:
-                      if rpath.suffix == ".kts":
-                          dep_line = '        classpath("com.google.gms:google-services:4.4.2")\n'
-                      else:
-                          dep_line = "        classpath 'com.google.gms:google-services:4.4.2'\n"
-                      rtxt = rtxt.replace("dependencies {\n", "dependencies {\n" + dep_line, 1)
+                      line = (
+                          '        classpath("com.google.gms:google-services:4.4.2")\n'
+                          if rpath.suffix == ".kts"
+                          else "        classpath 'com.google.gms:google-services:4.4.2'\n"
+                      )
+                      rtxt = rtxt.replace("dependencies {\n", "dependencies {\n" + line, 1)
                       rpath.write_text(rtxt, encoding="utf-8")
 
-          # 2. Update app-level build.gradle(.kts)
+          # 2. Extract matching client from google-services.json for resValue fallback
+          gs_path = pathlib.Path("android/app/google-services.json")
+          fb_res = {}
+          if gs_path.exists():
+              try:
+                  gs = json.loads(gs_path.read_text(encoding="utf-8"))
+                  pinfo = gs.get("project_info", {})
+                  clients = gs.get("client", [])
+                  matched = next(
+                      (c for c in clients if c.get("client_info", {}).get("android_client_info", {}).get("package_name") == app_id),
+                      clients[0] if clients else {},
+                  )
+                  mobilesdk_id = matched.get("client_info", {}).get("mobilesdk_app_id", "")
+                  api_key = (matched.get("api_key") or [{}])[0].get("current_key", "")
+                  oauth_clients = matched.get("oauth_client", [])
+                  web_client = next(
+                      (o.get("client_id", "") for o in oauth_clients if o.get("client_type") == 3),
+                      "",
+                  )
+                  fb_res = {
+                      "google_app_id": mobilesdk_id,
+                      "google_api_key": api_key,
+                      "gcm_defaultSenderId": pinfo.get("project_number", ""),
+                      "default_web_client_id": web_client,
+                      "firebase_database_url": pinfo.get("firebase_url", ""),
+                      "google_storage_bucket": pinfo.get("storage_bucket", ""),
+                      "project_id": pinfo.get("project_id", ""),
+                  }
+              except Exception:
+                  fb_res = {}
+
+          # 3. Update app-level build.gradle(.kts)
           for gpath in (pathlib.Path("android/app/build.gradle"), pathlib.Path("android/app/build.gradle.kts")):
               if gpath.exists():
                   txt = gpath.read_text(encoding="utf-8")
@@ -233,21 +268,14 @@ jobs:
                   txt = re.sub(r'minSdkVersion\s+\d+', 'minSdkVersion 23', txt)
                   txt = re.sub(r'minSdk\s*=?\s*\d+', 'minSdk = 23', txt)
 
-                  # Apply Google Services plugin so google-services.json is processed into resources
                   if "com.google.gms.google-services" not in txt:
                       if "plugins {" in txt:
-                          if is_kts:
-                              txt = txt.replace(
-                                  "plugins {\n",
-                                  'plugins {\n    id("com.google.gms.google-services")\n',
-                                  1,
-                              )
-                          else:
-                              txt = txt.replace(
-                                  "plugins {\n",
-                                  'plugins {\n    id "com.google.gms.google-services"\n',
-                                  1,
-                              )
+                          plugin_apply = (
+                              'plugins {\n    id("com.google.gms.google-services")\n'
+                              if is_kts
+                              else 'plugins {\n    id "com.google.gms.google-services"\n'
+                          )
+                          txt = txt.replace("plugins {\n", plugin_apply, 1)
                       else:
                           apply_line = (
                               '\napply(plugin = "com.google.gms.google-services")\n'
@@ -255,6 +283,19 @@ jobs:
                               else "\napply plugin: 'com.google.gms.google-services'\n"
                           )
                           txt = txt + apply_line
+
+                  if fb_res.get("google_app_id") and "BMT_FIREBASE_RES_INJECTED" not in txt:
+                      lines = ["\n// BMT_FIREBASE_RES_INJECTED"]
+                      for k, v in fb_res.items():
+                          if v:
+                              if is_kts:
+                                  lines.append(f'android.defaultConfig.resValue("string", "{k}", "{v}")')
+                              else:
+                                  lines.append(f'        resValue "string", "{k}", "{v}"')
+                      if is_kts:
+                          txt = txt + "\n".join(lines) + "\n"
+                      elif "defaultConfig {" in txt:
+                          txt = txt.replace("defaultConfig {\n", "defaultConfig {\n" + "\n".join(lines) + "\n", 1)
 
                   if "checkReleaseBuilds" not in txt:
                       lint_block = (
