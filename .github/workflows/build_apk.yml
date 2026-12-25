@@ -87,40 +87,19 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Fix Dart generics and const entry gates
+      - name: Safe const cleanup in entry files only
         run: |
           python3 - <<'PY'
           import pathlib, re
 
-          LT = "\x3c"
-          GT = "\x3e"
-          future_map_str = f"Future{LT}Map{LT}String, String{GT}{GT}"
-          future_void = f"Future{LT}void{GT}"
-
-          p = pathlib.Path("lib/core/bmt_onboarding_flow.dart")
-          if p.exists():
-              txt = p.read_text(encoding="utf-8")
-              txt = re.sub(r"\bFuturevoid\b", future_void, txt)
-              txt = re.sub(
-                  r"static\s+Future[^\n(]*getProfile\s*\(",
-                  f"static {future_map_str} getProfile(",
-                  txt,
-              )
-              txt = re.sub(
-                  r"static\s+Future[^\n(]*saveGoogleProfile\s*\(",
-                  f"static {future_void} saveGoogleProfile(",
-                  txt,
-              )
-              p.write_text(txt, encoding="utf-8")
-
-          for dart_file in pathlib.Path("lib").rglob("*.dart"):
+          for dart_file in pathlib.Path("lib").glob("main_*.dart"):
               txt = dart_file.read_text(encoding="utf-8")
               updated = re.sub(r"\bconst\s+(BmtEntryGate|BmtWhiteWelcomeScreen)\b", r"\1", txt)
               if updated != txt:
                   dart_file.write_text(updated, encoding="utf-8")
           PY
 
-      - name: Apply full-bleed launcher icon and clean white splash
+      - name: Apply launcher icons and clean white splash
         run: |
           python3 - <<'PY'
           import os, shutil, pathlib, struct, zlib
@@ -128,7 +107,6 @@ jobs:
           candidates = [
               "assets/images/bmt_logo.png",
               "assets/images/app_icon.png",
-              "assets/images/bmt_my_icon.png",
           ]
           src = next((p for p in candidates if os.path.exists(p)), None)
 
@@ -187,12 +165,6 @@ jobs:
           if anydpi.is_dir():
               shutil.rmtree(anydpi)
 
-          for ddir in res_root.glob("drawable*"):
-              for fname in ("ic_launcher.png", "ic_launcher_round.png", "ic_launcher_foreground.png"):
-                  f = ddir / fname
-                  if f.exists():
-                      f.unlink()
-
           values_dir = res_root / "values"
           values_dir.mkdir(parents=True, exist_ok=True)
           styles_xml = "\n".join([
@@ -225,10 +197,9 @@ jobs:
               "",
           ])
           (v31_dir / "styles.xml").write_text(v31_xml, encoding="utf-8")
-          print("Applied AAPT-safe launcher icons and white splash")
           PY
 
-      - name: Configure app ID, label, permissions, lint bypass, and Android v2 embedding
+      - name: Configure app ID, label, permissions, and Android v2 embedding
         run: |
           python3 - <<'PY'
           import pathlib, re
@@ -251,13 +222,6 @@ jobs:
                   )
                   txt = re.sub(r'minSdkVersion\s+\d+', 'minSdkVersion 23', txt)
                   txt = re.sub(r'minSdk\s*=?\s*\d+', 'minSdk = 23', txt)
-                  if "checkReleaseBuilds" not in txt:
-                      lint_block = (
-                          "\nandroid {\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }\n}\n"
-                          if gpath.suffix == ".kts"
-                          else "\nandroid {\n    lintOptions {\n        checkReleaseBuilds false\n        abortOnError false\n    }\n}\n"
-                      )
-                      txt = txt + lint_block
                   gpath.write_text(txt, encoding="utf-8")
 
           manifest_path = pathlib.Path("android/app/src/main/AndroidManifest.xml")
@@ -305,7 +269,7 @@ jobs:
             if flutter build apk --release --no-pub -t ${{ matrix.entry }}; then
               exit 0
             fi
-            echo "Retry $i after Gradle/Lint transient failure..."
+            echo "Retry $i after Gradle transient failure..."
             sleep 25
           done
           exit 1
