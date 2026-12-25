@@ -39,6 +39,25 @@ class BmtLanguageController {
   }
 }
 
+class BmtKycStorage {
+  static Future<bool> isKycDone(String roleLabel) async {
+    final prefs = await sp.SharedPreferences.getInstance();
+    final saved = prefs.getBool('bmt_kyc_done_$roleLabel') ?? false;
+    if (saved) return true;
+    try {
+      await bmtEnsureFirebaseInitialized();
+      return FirebaseAuth.instance.currentUser != null;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<void> markKycDone(String roleLabel) async {
+    final prefs = await sp.SharedPreferences.getInstance();
+    await prefs.setBool('bmt_kyc_done_$roleLabel', true);
+  }
+}
+
 class BmtProfileStore {
   static Future<void> saveGoogleProfile(
     String roleLabel, {
@@ -176,10 +195,31 @@ class _BmtWhiteWelcomeScreenState extends State<BmtWhiteWelcomeScreen> {
 }
 
 class BmtPermissionHelper {
-  static Future<void> requestAllPermissions() async {
-    await ph.Permission.location.request();
-    await ph.Permission.notification.request();
-    await ph.Permission.contacts.request();
+  static bool _running = false;
+
+  static Future<void> requestAllPermissionsInOrder() async {
+    if (_running) return;
+    _running = true;
+    try {
+      final locStatus = await ph.Permission.location.status;
+      if (!locStatus.isGranted) {
+        await ph.Permission.location.request();
+        await Future<void>.delayed(const Duration(milliseconds: 350));
+      }
+
+      final notifStatus = await ph.Permission.notification.status;
+      if (!notifStatus.isGranted) {
+        await ph.Permission.notification.request();
+        await Future<void>.delayed(const Duration(milliseconds: 350));
+      }
+
+      final contactsStatus = await ph.Permission.contacts.status;
+      if (!contactsStatus.isGranted) {
+        await ph.Permission.contacts.request();
+      }
+    } finally {
+      _running = false;
+    }
   }
 }
 
@@ -213,7 +253,9 @@ class _BmtOtpScreenState extends State<BmtOtpScreen> {
   @override
   void initState() {
     super.initState();
-    BmtPermissionHelper.requestAllPermissions();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      BmtPermissionHelper.requestAllPermissionsInOrder();
+    });
   }
 
   void _resetOtpState({String? error}) {
@@ -225,6 +267,20 @@ class _BmtOtpScreenState extends State<BmtOtpScreen> {
       _otpCtrl.clear();
       _errorText = error;
     });
+  }
+
+  Future<void> _goAfterOtp() async {
+    await BmtKycStorage.markKycDone(widget.roleLabel);
+    if (!mounted) return;
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+        builder: (_) => BmtGoogleAutofillScreen(
+          roleLabel: widget.roleLabel,
+          nextScreen: widget.nextScreen,
+          accentColor: widget.accentColor,
+        ),
+      ),
+    );
   }
 
   Future<void> _sendOtp() async {
@@ -252,10 +308,7 @@ class _BmtOtpScreenState extends State<BmtOtpScreen> {
           if (!mounted || seq != _requestSeq) return;
           try {
             await FirebaseAuth.instance.signInWithCredential(credential);
-            if (!mounted) return;
-            Navigator.of(context).pushReplacement(
-              MaterialPageRoute(builder: (_) => widget.nextScreen),
-            );
+            await _goAfterOtp();
           } catch (_) {
             if (!mounted || seq != _requestSeq) return;
             setState(() {
@@ -314,10 +367,7 @@ class _BmtOtpScreenState extends State<BmtOtpScreen> {
         smsCode: code,
       );
       await FirebaseAuth.instance.signInWithCredential(cred);
-      if (!mounted) return;
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => widget.nextScreen),
-      );
+      await _goAfterOtp();
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -465,6 +515,7 @@ class _BmtGoogleAutofillScreenState extends State<BmtGoogleAutofillScreen> {
         name: account.displayName,
         email: account.email,
       );
+      await BmtKycStorage.markKycDone(widget.roleLabel);
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(builder: (_) => widget.nextScreen),
@@ -535,7 +586,9 @@ class _BmtGoogleAutofillScreenState extends State<BmtGoogleAutofillScreen> {
               ),
               const SizedBox(height: 12),
               TextButton(
-                onPressed: () {
+                onPressed: () async {
+                  await BmtKycStorage.markKycDone(widget.roleLabel);
+                  if (!mounted) return;
                   Navigator.of(context).pushReplacement(
                     MaterialPageRoute(builder: (_) => widget.nextScreen),
                   );
@@ -550,7 +603,7 @@ class _BmtGoogleAutofillScreenState extends State<BmtGoogleAutofillScreen> {
   }
 }
 
-class BmtEntryGate extends StatelessWidget {
+class BmtEntryGate extends StatefulWidget {
   final String roleLabel;
   final Widget homeScreen;
   final Color accentColor;
@@ -563,18 +616,37 @@ class BmtEntryGate extends StatelessWidget {
   });
 
   @override
+  State<BmtEntryGate> createState() => _BmtEntryGateState();
+}
+
+class _BmtEntryGateState extends State<BmtEntryGate> {
+  Widget? _targetScreen;
+
+  @override
+  void initState() {
+    super.initState();
+    _resolveTarget();
+  }
+
+  Future<void> _resolveTarget() async {
+    final done = await BmtKycStorage.isKycDone(widget.roleLabel);
+    if (!mounted) return;
+    setState(() {
+      _targetScreen = done
+          ? widget.homeScreen
+          : BmtOtpScreen(
+              roleLabel: widget.roleLabel,
+              nextScreen: widget.homeScreen,
+              accentColor: widget.accentColor,
+            );
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     return BmtWhiteWelcomeScreen(
-      nextScreen: BmtOtpScreen(
-        roleLabel: roleLabel,
-        nextScreen: BmtGoogleAutofillScreen(
-          roleLabel: roleLabel,
-          nextScreen: homeScreen,
-          accentColor: accentColor,
-        ),
-        accentColor: accentColor,
-      ),
-      accentColor: accentColor,
+      nextScreen: _targetScreen ?? widget.homeScreen,
+      accentColor: widget.accentColor,
     );
   }
 }
