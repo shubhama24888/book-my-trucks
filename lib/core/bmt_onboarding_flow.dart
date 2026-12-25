@@ -57,12 +57,20 @@ class BmtEntryGate extends StatefulWidget {
 
   const BmtEntryGate({
     super.key,
-    required this.role,
-    required this.title,
+    this.role = BmtRole.customer,
+    this.title = 'BookMyTrucks',
     this.roleLabel,
     this.accentColor,
     this.homeScreen,
   });
+
+  BmtRole get effectiveRole {
+    final r = (roleLabel ?? '').toLowerCase();
+    if (r.contains('admin')) return BmtRole.admin;
+    if (r.contains('transporter')) return BmtRole.transporter;
+    if (r.contains('driver')) return BmtRole.driver;
+    return role;
+  }
 
   String get effectiveLabel {
     final r = roleLabel?.trim();
@@ -170,7 +178,7 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
     if (_kycDone) {
       return widget.homeScreen ??
           BmtRoleShell(
-            role: widget.role,
+            role: widget.effectiveRole,
             title: _profileLabel.isEmpty ? widget.effectiveLabel : _profileLabel,
           );
     }
