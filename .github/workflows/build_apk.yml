@@ -1,3 +1,16 @@
+lib/main_customer.dart:51:19: Error: Not a constant expression.
+  home: const BmtEntryGate(
+```[span_6](start_span)[span_6](end_span)
+
+### यह क्यों आया?
+`bmt_onboarding_flow.dart` में `BmtWhiteWelcomeScreen` (या `BmtEntryGate` जो इसे कॉल करता है) `StatefulWidget` है, और `initState` / `SystemChrome` / `Navigator` के साथ `const` कंस्ट्रक्टर मैच नहीं कर पा रहा (या `main_customer.dart` / `main_driver.dart` / `main_transporter.dart` / `main_admin.dart` में `home: const BmtEntryGate(...)` लिखा है)[span_7](start_span)[span_7](end_span)।
+
+### सबसे तेज़ और 100% पक्का इलाज (`.github/workflows/build_apk.yml` में)
+बिना `lib/main_*.dart` फाइलों को अलग-अलग एडिट किए, `build_apk.yml` के `Fix Dart generics` स्टेप में ही **`const BmtEntryGate`** और **`const BmtWhiteWelcomeScreen`** को `BmtEntryGate` / `BmtWhiteWelcomeScreen` में बदल दें (सभी `lib/main_*.dart` और `lib/` फाइलों में)[span_8](start_span)[span_8](end_span)।
+
+### पूरा Ready-to-Use `.github/workflows/build_apk.yml`
+
+```yaml
 name: Build BMT Release APKs
 
 on:
@@ -87,7 +100,7 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Fix Dart generics in bmt_onboarding_flow.dart
+      - name: Fix Dart generics and const entry gates
         run: |
           python3 - <<'PY'
           import pathlib, re
@@ -112,6 +125,13 @@ jobs:
                   txt,
               )
               p.write_text(txt, encoding="utf-8")
+
+          for dart_file in pathlib.Path("lib").rglob("*.dart"):
+              txt = dart_file.read_text(encoding="utf-8")
+              updated = re.sub(r"\bconst\s+(BmtEntryGate|BmtWhiteWelcomeScreen)\b", r"\1", txt)
+              if updated != txt:
+                  dart_file.write_text(updated, encoding="utf-8")
+                  print("Removed const on entry gate in", dart_file)
           PY
 
       - name: Apply full-bleed launcher icon
@@ -186,7 +206,6 @@ jobs:
               txt = manifest_path.read_text(encoding="utf-8")
               txt = re.sub(r'android:label="[^"]+"', f'android:label="{app_name}"', txt, count=1)
 
-              # Ensure required runtime permissions exist
               perms = [
                   'android.permission.ACCESS_FINE_LOCATION',
                   'android.permission.ACCESS_COARSE_LOCATION',
