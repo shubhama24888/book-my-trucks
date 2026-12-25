@@ -153,7 +153,7 @@ jobs:
       - name: Apply full-bleed launcher icon and clean white splash
         run: |
           python3 - <<'PY'
-          import os, shutil, pathlib
+          import os, shutil, pathlib, struct, zlib
 
           candidates = [
               "assets/images/bmt_logo.png",
@@ -161,23 +161,57 @@ jobs:
               "assets/images/bmt_my_icon.png",
           ]
           src = next((p for p in candidates if os.path.exists(p)), None)
-          if not src:
-              print("No icon source found, skipping")
-              raise SystemExit(0)
+
+          def make_solid_png(size, rgba=(62, 24, 80, 255)):
+              r, g, b, a = rgba
+              row = bytes([r, g, b, a]) * size
+              raw = b"".join(b"\x00" + row for _ in range(size))
+              def chunk(tag, data):
+                  return struct.pack("!I", len(data)) + tag + data + struct.pack("!I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+              ihdr = struct.pack("!IIBBBBB", size, size, 8, 6, 0, 0, 0)
+              return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b"")
+
+          def is_valid_png(path):
+              try:
+                  data = pathlib.Path(path).read_bytes()
+                  return data.startswith(b"\x89PNG\r\n\x1a\n") and b"IEND" in data[-32:]
+              except Exception:
+                  return False
 
           res_root = pathlib.Path("android/app/src/main/res")
-          folders = [
-              "mipmap-mdpi",
-              "mipmap-hdpi",
-              "mipmap-xhdpi",
-              "mipmap-xxhdpi",
-              "mipmap-xxxhdpi",
-          ]
-          for folder in folders:
+          sizes = {
+              "mipmap-mdpi": 48,
+              "mipmap-hdpi": 72,
+              "mipmap-xhdpi": 96,
+              "mipmap-xxhdpi": 144,
+              "mipmap-xxxhdpi": 192,
+          }
+
+          pil_ok = False
+          try:
+              from PIL import Image
+              pil_ok = True
+          except Exception:
+              pil_ok = False
+
+          src_valid = bool(src and is_valid_png(src))
+
+          for folder, px in sizes.items():
               out_dir = res_root / folder
               out_dir.mkdir(parents=True, exist_ok=True)
               for fname in ("ic_launcher.png", "ic_launcher_round.png", "ic_launcher_foreground.png"):
-                  shutil.copyfile(src, out_dir / fname)
+                  out_path = out_dir / fname
+                  if src and pil_ok:
+                      try:
+                          im = Image.open(src).convert("RGBA").resize((px, px))
+                          im.save(out_path, format="PNG")
+                          continue
+                      except Exception:
+                          pass
+                  if src_valid:
+                      shutil.copyfile(src, out_path)
+                  else:
+                      out_path.write_bytes(make_solid_png(px))
 
           anydpi = res_root / "mipmap-anydpi-v26"
           if anydpi.is_dir():
@@ -221,7 +255,7 @@ jobs:
               "",
           ])
           (v31_dir / "styles.xml").write_text(v31_xml, encoding="utf-8")
-          print("Applied full-bleed launcher icons and white splash from", src)
+          print("Applied AAPT-safe launcher icons and white splash")
           PY
 
       - name: Configure app ID, label, permissions, lint bypass, and Android v2 embedding
