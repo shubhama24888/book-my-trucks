@@ -227,3 +227,343 @@ class _BmtOtpScreenState extends State<BmtOtpScreen> {
 
     final seq = ++_requestSeq;
     setState(() {
+      _busy = true;
+      _errorText = null;
+      _verId = null;
+      _otpSent = false;
+    });
+
+    try {
+      await FirebaseAuth.instance.verifyPhoneNumber(
+        phoneNumber: '+91$digits',
+        timeout: const Duration(seconds: 60),
+        forceResendingToken: _resendToken,
+        verificationCompleted: (PhoneAuthCredential credential) async {
+          if (!mounted || seq != _requestSeq) return;
+          try {
+            await FirebaseAuth.instance.signInWithCredential(credential);
+            if (!mounted) return;
+            Navigator.of(context).pushReplacement(
+              MaterialPageRoute(builder: (_) => widget.nextScreen),
+            );
+          } catch (_) {
+            if (!mounted || seq != _requestSeq) return;
+            setState(() {
+              _busy = false;
+              _errorText = 'Auto-verification failed. Please enter OTP manually.';
+            });
+          }
+        },
+        verificationFailed: (FirebaseAuthException e) {
+          if (!mounted || seq != _requestSeq) return;
+          _resetOtpState(error: '[${e.code}] ${e.message ?? "OTP failed"}');
+        },
+        codeSent: (String verificationId, int? resendToken) {
+          if (!mounted || seq != _requestSeq) return;
+          setState(() {
+            _verId = verificationId;
+            _resendToken = resendToken;
+            _otpSent = true;
+            _busy = false;
+            _errorText = null;
+          });
+        },
+        codeAutoRetrievalTimeout: (String verificationId) {
+          if (!mounted || seq != _requestSeq) return;
+          setState(() {
+            _verId = verificationId;
+            _busy = false;
+          });
+        },
+      );
+    } on FirebaseAuthException catch (e) {
+      if (!mounted || seq != _requestSeq) return;
+      _resetOtpState(error: '[${e.code}] ${e.message ?? "OTP failed"}');
+    } catch (e) {
+      if (!mounted || seq != _requestSeq) return;
+      _resetOtpState(error: 'OTP error: $e');
+    }
+  }
+
+  Future<void> _verifyOtp() async {
+    final code = _otpCtrl.text.trim();
+    if (_verId == null || code.length < 6) {
+      setState(() => _errorText = 'Enter the 6-digit OTP received on SMS.');
+      return;
+    }
+
+    setState(() {
+      _busy = true;
+      _errorText = null;
+    });
+
+    try {
+      final cred = PhoneAuthProvider.credential(
+        verificationId: _verId!,
+        smsCode: code,
+      );
+      await FirebaseAuth.instance.signInWithCredential(cred);
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => widget.nextScreen),
+      );
+    } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _errorText = '[${e.code}] ${e.message ?? "Invalid OTP"}';
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _errorText = 'Verification error. Please resend OTP.';
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _phoneCtrl.dispose();
+    _otpCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              BmtLogoLangHeader(accentColor: widget.accentColor),
+              const SizedBox(height: 36),
+              Text(
+                _otpSent ? 'Enter OTP' : 'Enter Mobile Number',
+                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: _phoneCtrl,
+                keyboardType: TextInputType.phone,
+                maxLength: 10,
+                onChanged: (_) {
+                  if (_otpSent || _verId != null || _errorText != null) {
+                    _resetOtpState();
+                  }
+                },
+                decoration: const InputDecoration(
+                  prefixText: '+91 ',
+                  hintText: '10-digit mobile number',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              if (_otpSent) ...[
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _otpCtrl,
+                  keyboardType: TextInputType.number,
+                  maxLength: 6,
+                  decoration: const InputDecoration(
+                    hintText: '6-digit OTP',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ],
+              if (_errorText != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  _errorText!,
+                  style: const TextStyle(color: Colors.red, fontSize: 13),
+                ),
+              ],
+              const SizedBox(height: 20),
+              ElevatedButton(
+                onPressed: _busy ? null : (_otpSent ? _verifyOtp : _sendOtp),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: widget.accentColor,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                ),
+                child: _busy
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : Text(_otpSent ? 'VERIFY OTP' : 'SEND OTP'),
+              ),
+              if (_otpSent)
+                TextButton(
+                  onPressed: _busy ? null : () => _sendOtp(),
+                  child: const Text('Resend OTP'),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class BmtGoogleAutofillScreen extends StatefulWidget {
+  final String roleLabel;
+  final Widget nextScreen;
+  final Color accentColor;
+
+  const BmtGoogleAutofillScreen({
+    super.key,
+    required this.roleLabel,
+    required this.nextScreen,
+    this.accentColor = const Color(0xFF3E1850),
+  });
+
+  @override
+  State<BmtGoogleAutofillScreen> createState() => _BmtGoogleAutofillScreenState();
+}
+
+class _BmtGoogleAutofillScreenState extends State<BmtGoogleAutofillScreen> {
+  bool _busy = false;
+  String? _error;
+
+  Future<void> _continueWithGoogle() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await Firebase.initializeApp();
+      final googleSignIn = GoogleSignIn(serverClientId: _bmtWebClientId);
+      final account = await googleSignIn.signIn();
+      if (account == null) {
+        if (!mounted) return;
+        setState(() {
+          _busy = false;
+          _error = 'Google sign-in cancelled.';
+        });
+        return;
+      }
+      await BmtProfileStore.saveGoogleProfile(
+        widget.roleLabel,
+        name: account.displayName,
+        email: account.email,
+      );
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => widget.nextScreen),
+      );
+    } on PlatformException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = 'Google error [${e.code}]: ${e.message ?? "Check SHA-1 in Firebase Console"}';
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = 'Google sign-in unavailable right now. You can tap Skip for now.';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.account_circle_outlined, size: 72, color: widget.accentColor),
+              const SizedBox(height: 16),
+              const Text(
+                'Auto-fill Name & Email',
+                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Allow Google permission so your name and email are filled automatically in your profile.',
+                textAlign: TextAlign.center,
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: 14),
+                Text(
+                  _error!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.red, fontSize: 13),
+                ),
+              ],
+              const SizedBox(height: 24),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: _busy ? null : _continueWithGoogle,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFF3EFF7),
+                    foregroundColor: widget.accentColor,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: const StadiumBorder(),
+                  ),
+                  child: _busy
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text('CONTINUE WITH GOOGLE'),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextButton(
+                onPressed: () {
+                  Navigator.of(context).pushReplacement(
+                    MaterialPageRoute(builder: (_) => widget.nextScreen),
+                  );
+                },
+                child: Text('Skip for now', style: TextStyle(color: widget.accentColor)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class BmtEntryGate extends StatelessWidget {
+  final String roleLabel;
+  final Widget homeScreen;
+  final Color accentColor;
+
+  const BmtEntryGate({
+    super.key,
+    this.roleLabel = 'Customer',
+    required this.homeScreen,
+    this.accentColor = const Color(0xFF3E1850),
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return BmtWhiteWelcomeScreen(
+      nextScreen: BmtOtpScreen(
+        roleLabel: roleLabel,
+        nextScreen: BmtGoogleAutofillScreen(
+          roleLabel: roleLabel,
+          nextScreen: homeScreen,
+          accentColor: accentColor,
+        ),
+        accentColor: accentColor,
+      ),
+      accentColor: accentColor,
+    );
+  }
+}
