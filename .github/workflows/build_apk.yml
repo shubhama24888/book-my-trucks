@@ -10,6 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
         include:
           - role: User
@@ -48,6 +49,16 @@ jobs:
         with:
           channel: stable
           cache: true
+
+      - name: Cache Gradle packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('android/**/*.gradle*', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
 
       - name: Backup manifest and google-services.json
         run: |
@@ -186,7 +197,15 @@ jobs:
           PY
 
       - name: Build Release APK
-        run: flutter build apk --release -t ${{ matrix.entry }}
+        run: |
+          for i in 1 2 3; do
+            if flutter build apk --release -t ${{ matrix.entry }}; then
+              exit 0
+            fi
+            echo "Retry $i after Maven/Gradle transient failure..."
+            sleep 25
+          done
+          exit 1
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
