@@ -49,6 +49,30 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Backup manifest and google-services.json
+        run: |
+          mkdir -p /tmp/bmt_backup
+          if [ -f android/app/src/main/AndroidManifest.xml ]; then
+            cp android/app/src/main/AndroidManifest.xml /tmp/bmt_backup/AndroidManifest.xml
+          fi
+          if [ -f android/app/google-services.json ]; then
+            cp android/app/google-services.json /tmp/bmt_backup/google-services.json
+          fi
+
+      - name: Scaffold Android project if missing
+        run: |
+          if [ ! -f android/app/build.gradle ] && [ ! -f android/app/build.gradle.kts ]; then
+            flutter create --platforms=android --org com.bookmytrucks.app --project-name book_my_trucks .
+          fi
+          if [ -f /tmp/bmt_backup/google-services.json ]; then
+            mkdir -p android/app
+            cp /tmp/bmt_backup/google-services.json android/app/google-services.json
+          fi
+          if [ -f /tmp/bmt_backup/AndroidManifest.xml ]; then
+            mkdir -p android/app/src/main
+            cp /tmp/bmt_backup/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
+          fi
+
       - name: Install dependencies
         run: flutter pub get
 
@@ -95,12 +119,14 @@ jobs:
           app_id = "${{ matrix.app_id }}"
           app_name = "${{ matrix.app_name }}"
 
-          gradle_path = pathlib.Path("android/app/build.gradle")
-          if gradle_path.exists():
-              txt = gradle_path.read_text(encoding="utf-8")
-              txt = re.sub(r'applicationId\s+"[^"]+"', f'applicationId "{app_id}"', txt)
-              txt = re.sub(r'namespace\s+"[^"]+"', f'namespace "{app_id}"', txt)
-              gradle_path.write_text(txt, encoding="utf-8")
+          for gpath in (pathlib.Path("android/app/build.gradle"), pathlib.Path("android/app/build.gradle.kts")):
+              if gpath.exists():
+                  txt = gpath.read_text(encoding="utf-8")
+                  txt = re.sub(r'applicationId\s*=?\s*"[^"]+"', f'applicationId = "{app_id}"' if gpath.suffix == ".kts" else f'applicationId "{app_id}"', txt)
+                  txt = re.sub(r'namespace\s*=?\s*"[^"]+"', f'namespace = "{app_id}"' if gpath.suffix == ".kts" else f'namespace "{app_id}"', txt)
+                  txt = re.sub(r'minSdkVersion\s+\d+', 'minSdkVersion 23', txt)
+                  txt = re.sub(r'minSdk\s*=?\s*\d+', 'minSdk = 23', txt)
+                  gpath.write_text(txt, encoding="utf-8")
 
           manifest_path = pathlib.Path("android/app/src/main/AndroidManifest.xml")
           if manifest_path.exists():
@@ -116,18 +142,9 @@ jobs:
                   txt = txt.replace('</application>', meta + '    </application>', 1)
               manifest_path.write_text(txt, encoding="utf-8")
 
-          java_root = pathlib.Path("android/app/src/main/java")
-          if java_root.exists():
-              for java_file in java_root.rglob("MainActivity.java"):
-                  java_file.unlink()
-
           kt_root = pathlib.Path("android/app/src/main/kotlin")
-          kt_root.mkdir(parents=True, exist_ok=True)
           pkg_dir = kt_root / pathlib.Path(*app_id.split("."))
           pkg_dir.mkdir(parents=True, exist_ok=True)
-          for old_kt in kt_root.rglob("MainActivity.kt"):
-              if old_kt.parent != pkg_dir:
-                  old_kt.unlink()
           (pkg_dir / "MainActivity.kt").write_text(
               f'package {app_id}\n\nimport io.flutter.embedding.android.FlutterActivity\n\nclass MainActivity : FlutterActivity()\n',
               encoding="utf-8",
