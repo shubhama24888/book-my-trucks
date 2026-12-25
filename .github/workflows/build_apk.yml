@@ -148,24 +148,24 @@ jobs:
               updated = re.sub(r"\bconst\s+(BmtEntryGate|BmtWhiteWelcomeScreen)\b", r"\1", txt)
               if updated != txt:
                   dart_file.write_text(updated, encoding="utf-8")
-                  print("Removed const on entry gate in", dart_file)
           PY
 
-      - name: Apply full-bleed launcher icon
+      - name: Apply full-bleed launcher icon and clean white splash
         run: |
           python3 - <<'PY'
-          import os, shutil
+          import os, shutil, pathlib
 
           candidates = [
-              "assets/images/bmt_my_icon.png",
               "assets/images/bmt_logo.png",
               "assets/images/app_icon.png",
+              "assets/images/bmt_my_icon.png",
           ]
           src = next((p for p in candidates if os.path.exists(p)), None)
           if not src:
               print("No icon source found, skipping")
               raise SystemExit(0)
 
+          res_root = pathlib.Path("android/app/src/main/res")
           folders = [
               "mipmap-mdpi",
               "mipmap-hdpi",
@@ -173,17 +173,55 @@ jobs:
               "mipmap-xxhdpi",
               "mipmap-xxxhdpi",
           ]
-          res_root = "android/app/src/main/res"
           for folder in folders:
-              out_dir = os.path.join(res_root, folder)
-              os.makedirs(out_dir, exist_ok=True)
+              out_dir = res_root / folder
+              out_dir.mkdir(parents=True, exist_ok=True)
               for fname in ("ic_launcher.png", "ic_launcher_round.png", "ic_launcher_foreground.png"):
-                  shutil.copyfile(src, os.path.join(out_dir, fname))
+                  shutil.copyfile(src, out_dir / fname)
 
-          anydpi = os.path.join(res_root, "mipmap-anydpi-v26")
-          if os.path.isdir(anydpi):
+          anydpi = res_root / "mipmap-anydpi-v26"
+          if anydpi.is_dir():
               shutil.rmtree(anydpi)
-          print("Applied full-bleed launcher icons from", src)
+
+          for ddir in res_root.glob("drawable*"):
+              for fname in ("ic_launcher.png", "ic_launcher_round.png", "ic_launcher_foreground.png"):
+                  f = ddir / fname
+                  if f.exists():
+                      f.unlink()
+
+          values_dir = res_root / "values"
+          values_dir.mkdir(parents=True, exist_ok=True)
+          (values_dir / "styles.xml").write_text(
+              """<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:windowBackground">#FFFFFF</item>
+    </style>
+    <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:windowBackground">#FFFFFF</item>
+    </style>
+</resources>
+""",
+              encoding="utf-8",
+          )
+
+          v31_dir = res_root / "values-v31"
+          v31_dir.mkdir(parents=True, exist_ok=True)
+          (v31_dir / "styles.xml").write_text(
+              """<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:windowSplashScreenBackground">#FFFFFF</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+    </style>
+    <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:windowBackground">#FFFFFF</item>
+    </style>
+</resources>
+""",
+              encoding="utf-8",
+          )
+          print("Applied full-bleed launcher icons and white splash from", src)
           PY
 
       - name: Configure app ID, label, permissions, lint bypass, and Android v2 embedding
