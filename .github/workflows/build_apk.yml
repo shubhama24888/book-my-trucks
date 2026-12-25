@@ -112,37 +112,35 @@ jobs:
                   txt,
               )
               if "class BmtEntryGate" not in txt:
-                  txt += """
-
-class BmtEntryGate extends StatelessWidget {
-  final String roleLabel;
-  final Widget homeScreen;
-  final Color accentColor;
-
-  const BmtEntryGate({
-    super.key,
-    this.roleLabel = 'Customer',
-    required this.homeScreen,
-    this.accentColor = const Color(0xFF3E1850),
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return BmtWhiteWelcomeScreen(
-      nextScreen: BmtOtpScreen(
-        roleLabel: roleLabel,
-        nextScreen: BmtGoogleAutofillScreen(
-          roleLabel: roleLabel,
-          nextScreen: homeScreen,
-          accentColor: accentColor,
-        ),
-        accentColor: accentColor,
-      ),
-      accentColor: accentColor,
-    );
-  }
-}
-"""
+                  entry_gate = (
+                      "\nclass BmtEntryGate extends StatelessWidget {\n"
+                      "  final String roleLabel;\n"
+                      "  final Widget homeScreen;\n"
+                      "  final Color accentColor;\n\n"
+                      "  const BmtEntryGate({\n"
+                      "    super.key,\n"
+                      "    this.roleLabel = 'Customer',\n"
+                      "    required this.homeScreen,\n"
+                      "    this.accentColor = const Color(0xFF3E1850),\n"
+                      "  });\n\n"
+                      "  @override\n"
+                      "  Widget build(BuildContext context) {\n"
+                      "    return BmtWhiteWelcomeScreen(\n"
+                      "      nextScreen: BmtOtpScreen(\n"
+                      "        roleLabel: roleLabel,\n"
+                      "        nextScreen: BmtGoogleAutofillScreen(\n"
+                      "          roleLabel: roleLabel,\n"
+                      "          nextScreen: homeScreen,\n"
+                      "          accentColor: accentColor,\n"
+                      "        ),\n"
+                      "        accentColor: accentColor,\n"
+                      "      ),\n"
+                      "      accentColor: accentColor,\n"
+                      "    );\n"
+                      "  }\n"
+                      "}\n"
+                  )
+                  txt = txt + entry_gate
               p.write_text(txt, encoding="utf-8")
 
           for dart_file in pathlib.Path("lib").rglob("*.dart"):
