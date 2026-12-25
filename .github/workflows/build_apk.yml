@@ -87,18 +87,6 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Safe const cleanup in entry files only
-        run: |
-          python3 - <<'PY'
-          import pathlib, re
-
-          for dart_file in pathlib.Path("lib").glob("main_*.dart"):
-              txt = dart_file.read_text(encoding="utf-8")
-              updated = re.sub(r"\bconst\s+(BmtEntryGate|BmtWhiteWelcomeScreen)\b", r"\1", txt)
-              if updated != txt:
-                  dart_file.write_text(updated, encoding="utf-8")
-          PY
-
       - name: Apply launcher icons and clean white splash
         run: |
           python3 - <<'PY'
@@ -110,7 +98,7 @@ jobs:
           ]
           src = next((p for p in candidates if os.path.exists(p)), None)
 
-          def make_solid_png(size, rgba=(62, 24, 80, 255)):
+          def make_solid_png(size, rgba=(22, 163, 74, 255)):
               r, g, b, a = rgba
               row = bytes([r, g, b, a]) * size
               raw = b"".join(b"\x00" + row for _ in range(size))
