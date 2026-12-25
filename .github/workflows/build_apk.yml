@@ -85,6 +85,11 @@ jobs:
               txt = p.read_text(encoding="utf-8")
               txt = re.sub(r'\bFuturevoid\b', 'Future<void>', txt)
               txt = re.sub(
+                  r'static\s+Future\s*>\s*getProfile\(',
+                  'static Future> getProfile(',
+                  txt,
+              )
+              txt = re.sub(
                   r'static\s+Future\s+getProfile\(',
                   'static Future> getProfile(',
                   txt,
