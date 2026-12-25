@@ -1,0 +1,402 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+enum BmtRole { customer, driver, transporter, admin }
+
+class BmtBrandTheme {
+  static const Color green = Color(0xFF16A34A);
+  static const Color greenDark = Color(0xFF15803D);
+  static const Color sky = Color(0xFF0EA5E9);
+  static const Color bg = Color(0xFFF3F9F6);
+  static const Color ink = Color(0xFF0F172A);
+
+  static ThemeData lightTheme() {
+    return ThemeData(
+      useMaterial3: true,
+      scaffoldBackgroundColor: bg,
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: green,
+        brightness: Brightness.light,
+        primary: green,
+        secondary: sky,
+      ),
+      appBarTheme: const AppBarTheme(
+        backgroundColor: Colors.white,
+        foregroundColor: ink,
+        elevation: 0,
+        systemOverlayStyle: SystemUiOverlayStyle.dark,
+      ),
+    );
+  }
+}
+
+class BmtLoadRecord {
+  final String id;
+  final String pickup;
+  final String drop;
+  final String stop2;
+  final String vehicleType;
+  final bool isHeavy;
+  final String material;
+  final double weightTon;
+  final double distanceKm;
+  final int fareInr;
+  final String otp;
+  String status;
+
+  BmtLoadRecord({
+    required this.id,
+    required this.pickup,
+    required this.drop,
+    this.stop2 = '',
+    required this.vehicleType,
+    required this.isHeavy,
+    required this.material,
+    required this.weightTon,
+    required this.distanceKm,
+    required this.fareInr,
+    required this.otp,
+    required this.status,
+  });
+}
+
+class BmtStore extends ChangeNotifier {
+  static final BmtStore instance = BmtStore._();
+  BmtStore._();
+
+  String lang = 'hi';
+  double commissionPct = 8;
+  double gstPct = 18;
+  double baseRatePerKm = 35;
+
+  final List<String> materials36 = const [
+    'TMT Sariya', 'Angles', 'Channels', 'Girders / Gater', 'MS Pipes', 'Sheets',
+    'Cement Bags', 'Bricks', 'Sand / Bajri', 'Stone Grit', 'Tiles & Marble', 'Paint',
+    'FMCG Boxes', 'Electronics', 'Furniture', 'Appliances', 'Textiles', 'Garments',
+    'Footwear', 'Pharma', 'Agro Grain', 'Fertilizer', 'Sugar Bags', 'Edible Oil',
+    'Auto Parts', 'Tyres', 'Batteries', 'Machinery', 'Hardware', 'Plumbing',
+    'Packaging', 'Paper Rolls', 'Plastic Granules', 'Scrap Metal', 'Solar Panels', 'General Cargo',
+  ];
+
+  final List<BmtLoadRecord> loads = [
+    BmtLoadRecord(
+      id: 'BMT-501',
+      pickup: 'Neem Ka Thana',
+      drop: 'Delhi',
+      stop2: 'Behror',
+      vehicleType: '17ft Truck',
+      isHeavy: true,
+      material: 'TMT Sariya',
+      weightTon: 12,
+      distanceKm: 165,
+      fareInr: 10240,
+      otp: '4829',
+      status: 'Pending Transporter',
+    ),
+  ];
+
+  int calcFare(double km, double weightTon) {
+    final base = km * baseRatePerKm + weightTon * 180;
+    final comm = base * (commissionPct / 100);
+    final gst = (base + comm) * (gstPct / 100);
+    return (base + comm + gst).round();
+  }
+
+  void addLoad({
+    required String pickup,
+    required String drop,
+    String stop2 = '',
+    required String vehicleType,
+    required bool isHeavy,
+    required String material,
+    required double weightTon,
+    required double distanceKm,
+  }) {
+    final id = 'BMT-${600 + loads.length * 17}';
+    final otp = '${1000 + ((loads.length * 1379) % 8999)}';
+    loads.insert(
+      0,
+      BmtLoadRecord(
+        id: id,
+        pickup: pickup.trim().isEmpty ? 'Neem Ka Thana' : pickup.trim(),
+        drop: drop.trim().isEmpty ? 'Jaipur' : drop.trim(),
+        stop2: stop2.trim(),
+        vehicleType: vehicleType,
+        isHeavy: isHeavy,
+        material: material,
+        weightTon: weightTon,
+        distanceKm: distanceKm,
+        fareInr: calcFare(distanceKm, weightTon),
+        otp: otp,
+        status: isHeavy ? 'Pending Transporter' : 'Assigned to Driver',
+      ),
+    );
+    notifyListeners();
+  }
+
+  void setStatus(String id, String status) {
+    for (final l in loads) {
+      if (l.id == id) {
+        l.status = status;
+        break;
+      }
+    }
+    notifyListeners();
+  }
+
+  void removeLoad(String id) {
+    loads.removeWhere((l) => l.id == id);
+    notifyListeners();
+  }
+
+  void updateRules({required double comm, required double gst, required double rate}) {
+    commissionPct = comm;
+    gstPct = gst;
+    baseRatePerKm = rate;
+    notifyListeners();
+  }
+
+  void toggleLang() {
+    lang = lang == 'hi' ? 'en' : 'hi';
+    notifyListeners();
+  }
+}
+
+class BmtGlossCard extends StatelessWidget {
+  final Widget child;
+  const BmtGlossCard({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Colors.white, Color(0xFFF6FCF8)],
+        ),
+        border: Border.all(color: const Color(0x1A0F172A)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x120F172A),
+            blurRadius: 24,
+            offset: Offset(0, 10),
+          ),
+        ],
+      ),
+      padding: const EdgeInsets.all(16),
+      child: child,
+    );
+  }
+}
+
+class BmtRoleShell extends StatefulWidget {
+  final BmtRole role;
+  final String title;
+  const BmtRoleShell({super.key, required this.role, required this.title});
+
+  @override
+  State<BmtRoleShell> createState() => _BmtRoleShellState();
+}
+
+class _BmtRoleShellState extends State<BmtRoleShell> {
+  final _pickup = TextEditingController(text: 'Neem Ka Thana');
+  final _drop = TextEditingController(text: 'Jaipur');
+  final _stop2 = TextEditingController();
+  final _weight = TextEditingController(text: '12');
+  final _km = TextEditingController(text: '120');
+  final _comm = TextEditingController(text: '8');
+  final _gst = TextEditingController(text: '18');
+  final _rate = TextEditingController(text: '35');
+
+  String _vehicle = '17ft Truck (Heavy)';
+  String _material = 'TMT Sariya';
+
+  @override
+  void dispose() {
+    _pickup.dispose();
+    _drop.dispose();
+    _stop2.dispose();
+    _weight.dispose();
+    _km.dispose();
+    _comm.dispose();
+    _gst.dispose();
+    _rate.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final store = BmtStore.instance;
+    return AnimatedBuilder(
+      animation: store,
+      builder: (context, _) {
+        final filtered = switch (widget.role) {
+          BmtRole.customer => store.loads,
+          BmtRole.transporter => store.loads.where((l) => l.isHeavy).toList(),
+          BmtRole.driver => store.loads,
+          BmtRole.admin => store.loads,
+        };
+
+        return Scaffold(
+          appBar: AppBar(
+            title: Text(widget.title, style: const TextStyle(fontWeight: FontWeight.w800)),
+            actions: [
+              TextButton(
+                onPressed: store.toggleLang,
+                child: Text(store.lang == 'hi' ? 'EN' : 'हिंदी'),
+              ),
+            ],
+          ),
+          body: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              if (widget.role == BmtRole.customer) ...[
+                BmtGlossCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        store.lang == 'hi' ? 'नया लोड बुक करें (3W → Heavy)' : 'Book New Load (3W → Heavy)',
+                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                      ),
+                      const SizedBox(height: 10),
+                      TextField(controller: _pickup, decoration: const InputDecoration(labelText: 'Pickup', border: OutlineInputBorder())),
+                      const SizedBox(height: 8),
+                      TextField(controller: _drop, decoration: const InputDecoration(labelText: 'Drop', border: OutlineInputBorder())),
+                      const SizedBox(height: 8),
+                      TextField(controller: _stop2, decoration: const InputDecoration(labelText: 'Multi-drop (optional)', border: OutlineInputBorder())),
+                      const SizedBox(height: 8),
+                      DropdownButtonFormField<String>(
+                        value: _vehicle,
+                        decoration: const InputDecoration(labelText: 'Vehicle', border: OutlineInputBorder()),
+                        items: const [
+                          DropdownMenuItem(value: '3W Tempo (Light)', child: Text('3W Tempo (Light → Direct Driver)')),
+                          DropdownMenuItem(value: 'Pickup 8ft (Light)', child: Text('Pickup 8ft (Light → Direct Driver)')),
+                          DropdownMenuItem(value: '17ft Truck (Heavy)', child: Text('17ft Truck (Heavy → Transporter)')),
+                          DropdownMenuItem(value: 'Trailer 32ft (Heavy)', child: Text('Trailer 32ft (Heavy → Transporter)')),
+                        ],
+                        onChanged: (v) => setState(() => _vehicle = v ?? _vehicle),
+                      ),
+                      const SizedBox(height: 8),
+                      DropdownButtonFormField<String>(
+                        value: _material,
+                        decoration: const InputDecoration(labelText: 'Material', border: OutlineInputBorder()),
+                        items: store.materials36.map((m) => DropdownMenuItem(value: m, child: Text(m))).toList(),
+                        onChanged: (v) => setState(() => _material = v ?? _material),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(child: TextField(controller: _weight, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Ton', border: OutlineInputBorder()))),
+                          const SizedBox(width: 8),
+                          Expanded(child: TextField(controller: _km, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'KM', border: OutlineInputBorder()))),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      FilledButton(
+                        onPressed: () {
+                          store.addLoad(
+                            pickup: _pickup.text,
+                            drop: _drop.text,
+                            stop2: _stop2.text,
+                            vehicleType: _vehicle,
+                            isHeavy: _vehicle.contains('Heavy'),
+                            material: _material,
+                            weightTon: double.tryParse(_weight.text) ?? 1,
+                            distanceKm: double.tryParse(_km.text) ?? 50,
+                          );
+                        },
+                        style: FilledButton.styleFrom(backgroundColor: BmtBrandTheme.green, padding: const EdgeInsets.symmetric(vertical: 14)),
+                        child: const Text('BOOK LOAD'),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+              ],
+              if (widget.role == BmtRole.admin) ...[
+                BmtGlossCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text('Admin Master Control', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(child: TextField(controller: _comm, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Comm %', border: OutlineInputBorder()))),
+                          const SizedBox(width: 8),
+                          Expanded(child: TextField(controller: _gst, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'GST %', border: OutlineInputBorder()))),
+                          const SizedBox(width: 8),
+                          Expanded(child: TextField(controller: _rate, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: '₹/KM', border: OutlineInputBorder()))),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      FilledButton(
+                        onPressed: () => store.updateRules(
+                          comm: double.tryParse(_comm.text) ?? 8,
+                          gst: double.tryParse(_gst.text) ?? 18,
+                          rate: double.tryParse(_rate.text) ?? 35,
+                        ),
+                        style: FilledButton.styleFrom(backgroundColor: BmtBrandTheme.sky),
+                        child: const Text('SAVE RULES'),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+              ],
+              ...filtered.map(
+                (l) => Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: BmtGlossCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text('${l.id} · ${l.pickup} → ${l.drop}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                            Chip(label: Text(l.status)),
+                          ],
+                        ),
+                        Text('${l.vehicleType} · ${l.material} · ${l.weightTon}T · ₹${l.fareInr} · OTP ${l.otp}'),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          children: [
+                            if (widget.role == BmtRole.transporter)
+                              FilledButton(
+                                onPressed: () => store.setStatus(l.id, 'Assigned to Driver'),
+                                child: const Text('Assign Driver'),
+                              ),
+                            if (widget.role == BmtRole.driver) ...[
+                              FilledButton(
+                                onPressed: () => store.setStatus(l.id, 'In Transit'),
+                                child: const Text('Start Trip'),
+                              ),
+                              OutlinedButton(
+                                onPressed: () => store.setStatus(l.id, 'Delivered'),
+                                child: const Text('Delivered'),
+                              ),
+                            ],
+                            if (widget.role == BmtRole.admin)
+                              TextButton(
+                                onPressed: () => store.removeLoad(l.id),
+                                child: const Text('Cancel Load', style: TextStyle(color: Colors.red)),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
