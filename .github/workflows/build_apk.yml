@@ -91,31 +91,30 @@ jobs:
         run: |
           python3 - <<'PY'
           import pathlib, re
+
+          LT = "\x3c"
+          GT = "\x3e"
+          future_map_str = f"Future{LT}Map{LT}String, String{GT}{GT}"
+          future_void = f"Future{LT}void{GT}"
+
           p = pathlib.Path("lib/core/bmt_onboarding_flow.dart")
           if p.exists():
               txt = p.read_text(encoding="utf-8")
-              txt = re.sub(r'\bFuturevoid\b', 'Future<void>', txt)
+              txt = re.sub(r"\bFuturevoid\b", future_void, txt)
               txt = re.sub(
-                  r'static\s+Future[^>]*Map<String,\s*String>\s+getProfile\(',
-                  'static Future> getProfile(',
+                  r"static\s+Future[^\n(]*getProfile\s*\(",
+                  f"static {future_map_str} getProfile(",
                   txt,
               )
               txt = re.sub(
-                  r'static\s+Future\s*>\s*getProfile\(',
-                  'static Future> getProfile(',
-                  txt,
-              )
-              txt = re.sub(
-                  r'static\s+Future\s+getProfile\(',
-                  'static Future> getProfile(',
-                  txt,
-              )
-              txt = re.sub(
-                  r'static\s+Future[^>]*void>\s+saveGoogleProfile\(',
-                  'static Future<void> saveGoogleProfile(',
+                  r"static\s+Future[^\n(]*saveGoogleProfile\s*\(",
+                  f"static {future_void} saveGoogleProfile(",
                   txt,
               )
               p.write_text(txt, encoding="utf-8")
+              for idx, line in enumerate(txt.splitlines(), 1):
+                  if "getProfile(" in line or "saveGoogleProfile(" in line:
+                      print(f"FIXED LINE {idx}: {line}")
           PY
 
       - name: Apply full-bleed launcher icon
