@@ -99,30 +99,39 @@ jobs:
           if gradle_path.exists():
               txt = gradle_path.read_text(encoding="utf-8")
               txt = re.sub(r'applicationId\s+"[^"]+"', f'applicationId "{app_id}"', txt)
+              txt = re.sub(r'namespace\s+"[^"]+"', f'namespace "{app_id}"', txt)
               gradle_path.write_text(txt, encoding="utf-8")
 
           manifest_path = pathlib.Path("android/app/src/main/AndroidManifest.xml")
           if manifest_path.exists():
               txt = manifest_path.read_text(encoding="utf-8")
               txt = re.sub(r'android:label="[^"]+"', f'android:label="{app_name}"', txt, count=1)
-              if 'name="flutterEmbedding"' not in txt:
-                  meta = '        <meta-data\n            android:name="flutterEmbedding"\n            android:value="2" />\n'
+              txt = re.sub(
+                  r'\s*<meta-data[^>]*android:name="flutterEmbedding"[^>]*/?>\s*',
+                  '\n',
+                  txt,
+              )
+              meta = '        <meta-data\n            android:name="flutterEmbedding"\n            android:value="2" />\n'
+              if '</application>' in txt:
                   txt = txt.replace('</application>', meta + '    </application>', 1)
-              else:
-                  txt = re.sub(
-                      r'(android:name="flutterEmbedding"\s+android:value=")[^"]+(")',
-                      r'\g<1>2\g<2>',
-                      txt,
-                  )
               manifest_path.write_text(txt, encoding="utf-8")
 
-          for kt_path in pathlib.Path("android/app/src/main/kotlin").rglob("MainActivity.kt"):
-              pkg_match = re.search(r'^\s*package\s+([^\s;]+)', kt_path.read_text(encoding="utf-8"), re.M)
-              pkg = pkg_match.group(1) if pkg_match else app_id
-              kt_path.write_text(
-                  f'package {pkg}\n\nimport io.flutter.embedding.android.FlutterActivity\n\nclass MainActivity : FlutterActivity()\n',
-                  encoding="utf-8",
-              )
+          java_root = pathlib.Path("android/app/src/main/java")
+          if java_root.exists():
+              for java_file in java_root.rglob("MainActivity.java"):
+                  java_file.unlink()
+
+          kt_root = pathlib.Path("android/app/src/main/kotlin")
+          kt_root.mkdir(parents=True, exist_ok=True)
+          pkg_dir = kt_root / pathlib.Path(*app_id.split("."))
+          pkg_dir.mkdir(parents=True, exist_ok=True)
+          for old_kt in kt_root.rglob("MainActivity.kt"):
+              if old_kt.parent != pkg_dir:
+                  old_kt.unlink()
+          (pkg_dir / "MainActivity.kt").write_text(
+              f'package {app_id}\n\nimport io.flutter.embedding.android.FlutterActivity\n\nclass MainActivity : FlutterActivity()\n',
+              encoding="utf-8",
+          )
           PY
 
       - name: Build Release APK
