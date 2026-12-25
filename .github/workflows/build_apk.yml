@@ -101,6 +101,11 @@ jobs:
                   txt,
               )
               txt = re.sub(
+                  r'static\s+Future\s*>\s*getProfile\(',
+                  'static Future> getProfile(',
+                  txt,
+              )
+              txt = re.sub(
                   r'static\s+Future\s+getProfile\(',
                   'static Future> getProfile(',
                   txt,
