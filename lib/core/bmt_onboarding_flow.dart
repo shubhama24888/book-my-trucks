@@ -18,12 +18,18 @@ const SystemUiOverlayStyle _bmtLightStatusOverlay = SystemUiOverlayStyle(
 const String _bmtWebClientId =
     '911972950907-acl2i4pfnsp0dnsuhsnff3k2n3t0uik.apps.googleusercontent.com';
 
+Future<void> bmtEnsureFirebaseInitialized() async {
+  if (Firebase.apps.isEmpty) {
+    await Firebase.initializeApp();
+  }
+}
+
 class BmtLanguageController {
-  static final ValueNotifier<String> lang = ValueNotifier<String>('en');
+  static final ValueNotifier<String> lang = ValueNotifier<String>('hi');
 
   static Future<void> load() async {
     final prefs = await sp.SharedPreferences.getInstance();
-    lang.value = prefs.getString('bmt_lang') ?? 'en';
+    lang.value = prefs.getString('bmt_lang') ?? 'hi';
   }
 
   static Future<void> setLang(String code) async {
@@ -113,7 +119,7 @@ class BmtWhiteWelcomeScreen extends StatefulWidget {
   const BmtWhiteWelcomeScreen({
     super.key,
     required this.nextScreen,
-    this.accentColor = const Color(0xFF3E1850),
+    this.accentColor = const Color(0xFF16A34A),
   });
 
   @override
@@ -130,6 +136,9 @@ class _BmtWhiteWelcomeScreenState extends State<BmtWhiteWelcomeScreen> {
 
   Future<void> _initAndNavigate() async {
     await BmtLanguageController.load();
+    try {
+      await bmtEnsureFirebaseInitialized();
+    } catch (_) {}
     await Future<void>.delayed(const Duration(milliseconds: 2200));
     if (!mounted) return;
     Navigator.of(context).pushReplacement(
@@ -183,7 +192,7 @@ class BmtOtpScreen extends StatefulWidget {
     super.key,
     required this.roleLabel,
     required this.nextScreen,
-    this.accentColor = const Color(0xFF3E1850),
+    this.accentColor = const Color(0xFF16A34A),
   });
 
   @override
@@ -234,6 +243,7 @@ class _BmtOtpScreenState extends State<BmtOtpScreen> {
     });
 
     try {
+      await bmtEnsureFirebaseInitialized();
       await FirebaseAuth.instance.verifyPhoneNumber(
         phoneNumber: '+91$digits',
         timeout: const Duration(seconds: 60),
@@ -298,6 +308,7 @@ class _BmtOtpScreenState extends State<BmtOtpScreen> {
     });
 
     try {
+      await bmtEnsureFirebaseInitialized();
       final cred = PhoneAuthProvider.credential(
         verificationId: _verId!,
         smsCode: code,
@@ -421,7 +432,7 @@ class BmtGoogleAutofillScreen extends StatefulWidget {
     super.key,
     required this.roleLabel,
     required this.nextScreen,
-    this.accentColor = const Color(0xFF3E1850),
+    this.accentColor = const Color(0xFF16A34A),
   });
 
   @override
@@ -438,7 +449,7 @@ class _BmtGoogleAutofillScreenState extends State<BmtGoogleAutofillScreen> {
       _error = null;
     });
     try {
-      await Firebase.initializeApp();
+      await bmtEnsureFirebaseInitialized();
       final googleSignIn = GoogleSignIn(serverClientId: _bmtWebClientId);
       final account = await googleSignIn.signIn();
       if (account == null) {
@@ -508,7 +519,7 @@ class _BmtGoogleAutofillScreenState extends State<BmtGoogleAutofillScreen> {
                 child: ElevatedButton(
                   onPressed: _busy ? null : _continueWithGoogle,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFF3EFF7),
+                    backgroundColor: const Color(0xFFECFDF5),
                     foregroundColor: widget.accentColor,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: const StadiumBorder(),
@@ -548,7 +559,7 @@ class BmtEntryGate extends StatelessWidget {
     super.key,
     this.roleLabel = 'Customer',
     required this.homeScreen,
-    this.accentColor = const Color(0xFF3E1850),
+    this.accentColor = const Color(0xFF16A34A),
   });
 
   @override
