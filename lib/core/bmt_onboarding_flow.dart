@@ -15,7 +15,8 @@ const SystemUiOverlayStyle _bmtLightStatusOverlay = SystemUiOverlayStyle(
   systemNavigationBarIconBrightness: Brightness.dark,
 );
 
-const String _bmtWebClientId = '911972950997-ecl2li4pfnsp8dnsuhsmff3k2o3t4u1k.apps.googleusercontent.com';
+const String _bmtWebClientId =
+    '911972950997-ecl2i4pfnsp8dnsuhsnff3k2o3t4u1k.apps.googleusercontent.com';
 
 class BmtLanguageController {
   static final ValueNotifier<String> lang = ValueNotifier<String>('en');
@@ -47,7 +48,7 @@ class BmtProfileStore {
     }
   }
 
-  static Future getProfile(String roleLabel) async {
+  static Future> getProfile(String roleLabel) async {
     final prefs = await sp.SharedPreferences.getInstance();
     return {
       'name': prefs.getString('bmt_user_name_$roleLabel') ?? '',
@@ -671,7 +672,10 @@ class _BmtGoogleProfileConsentScreenState
       final account = await googleSignIn.signIn();
       if (account == null) {
         if (!mounted) return;
-        setState(() => _busy = false);
+        setState(() {
+          _busy = false;
+          _err = 'Google sign-in cancelled (no account returned).';
+        });
         return;
       }
 
@@ -682,7 +686,7 @@ class _BmtGoogleProfileConsentScreenState
       );
 
       final auth = await account.authentication;
-      if (auth.idToken != null && auth.accessToken != null) {
+      if (auth.idToken != null || auth.accessToken != null) {
         final cred = GoogleAuthProvider.credential(
           idToken: auth.idToken,
           accessToken: auth.accessToken,
@@ -701,11 +705,17 @@ class _BmtGoogleProfileConsentScreenState
         MaterialPageRoute(builder: (_) => widget.homeScreen),
         (_) => false,
       );
-    } catch (_) {
+    } on PlatformException catch (e) {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _err = 'Google account permission cancelled or failed.';
+        _err = 'Google error [${e.code}]: ${e.message ?? 'failed'}';
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _err = 'Google error: $e';
       });
     }
   }
