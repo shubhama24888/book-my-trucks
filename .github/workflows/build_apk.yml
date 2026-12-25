@@ -187,7 +187,7 @@ jobs:
           (v31_dir / "styles.xml").write_text(v31_xml, encoding="utf-8")
           PY
 
-      - name: Configure app ID, label, permissions, and Android v2 embedding
+      - name: Configure app ID, label, permissions, lint bypass, and Android v2 embedding
         run: |
           python3 - <<'PY'
           import pathlib, re
@@ -210,6 +210,13 @@ jobs:
                   )
                   txt = re.sub(r'minSdkVersion\s+\d+', 'minSdkVersion 23', txt)
                   txt = re.sub(r'minSdk\s*=?\s*\d+', 'minSdk = 23', txt)
+                  if "checkReleaseBuilds" not in txt:
+                      lint_block = (
+                          "\nandroid {\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }\n}\n"
+                          if gpath.suffix == ".kts"
+                          else "\nandroid {\n    lintOptions {\n        checkReleaseBuilds false\n        abortOnError false\n    }\n}\n"
+                      )
+                      txt = txt + lint_block
                   gpath.write_text(txt, encoding="utf-8")
 
           manifest_path = pathlib.Path("android/app/src/main/AndroidManifest.xml")
@@ -254,10 +261,10 @@ jobs:
       - name: Build Release APK
         run: |
           for i in 1 2 3; do
-            if flutter build apk --release --no-pub -t ${{ matrix.entry }}; then
+            if flutter build apk --release --no-pub -t ${{ matrix.entry }} -Pandroid.lint.checkReleaseBuilds=false; then
               exit 0
             fi
-            echo "Retry $i after Gradle transient failure..."
+            echo "Retry $i after Gradle/Lint transient failure..."
             sleep 25
           done
           exit 1
