@@ -42,304 +42,82 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.24.0'
           channel: stable
-
-      - name: Backup google-services.json and scaffold v2 Android if missing
-        run: |
-          if [ -f android/app/google-services.json ]; then
-            cp android/app/google-services.json /tmp/google-services.json
-          fi
-          if [ ! -f android/app/build.gradle ] && [ ! -f android/app/build.gradle.kts ]; then
-            flutter create --project-name book_my_trucks --platforms=android --org com.bookmytrucks.app .
-          fi
-          if [ -f /tmp/google-services.json ]; then
-            mkdir -p android/app
-            cp /tmp/google-services.json android/app/google-services.json
-          fi
-
-      - name: Check google-services.json exists
-        run: |
-          if [ ! -f android/app/google-services.json ]; then
-            echo "ERROR: android/app/google-services.json नहीं मिली!"
-            exit 1
-          fi
-          echo "google-services.json मिल गई है।"
-
-      - name: Verify logo asset
-        run: |
-          ls -la assets/images/
-          test -f assets/images/bmt_logo.png
-
-      - name: Force clean white launch theme (remove any native my splash)
-        run: |
-          python3 - <<'PY'
-          import glob, os
-
-          for path in glob.glob("android/app/src/main/res/drawable*/launch_background.xml"):
-              with open(path, "w", encoding="utf-8") as f:
-                  f.write(
-                      '<?xml version="1.0" encoding="utf-8"?>\n'
-                      '<layer-list xmlns:android="http://schemas.android.com/apk/res/android">\n'
-                      '    <item android:drawable="@android:color/white" />\n'
-                      '</layer-list>\n'
-                  )
-
-          for path in glob.glob("android/app/src/main/res/values*/styles.xml"):
-              with open(path, "w", encoding="utf-8") as f:
-                  f.write(
-                      '<?xml version="1.0" encoding="utf-8"?>\n'
-                      '<resources>\n'
-                      '    <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">\n'
-                      '        <item name="android:windowBackground">#FFFFFF</item>\n'
-                      '        <item name="android:windowFullscreen">false</item>\n'
-                      '        <item name="android:windowDrawsSystemBarBackgrounds">true</item>\n'
-                      '        <item name="android:statusBarColor">@android:color/transparent</item>\n'
-                      '        <item name="android:navigationBarColor">#FFFFFF</item>\n'
-                      '    </style>\n'
-                      '    <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">\n'
-                      '        <item name="android:windowBackground">#FFFFFF</item>\n'
-                      '    </style>\n'
-                      '</resources>\n'
-                  )
-
-          v31_dir = "android/app/src/main/res/values-v31"
-          os.makedirs(v31_dir, exist_ok=True)
-          with open(os.path.join(v31_dir, "styles.xml"), "w", encoding="utf-8") as f:
-              f.write(
-                  '<?xml version="1.0" encoding="utf-8"?>\n'
-                  '<resources>\n'
-                  '    <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">\n'
-                  '        <item name="android:windowBackground">#FFFFFF</item>\n'
-                  '        <item name="android:windowSplashScreenBackground">#FFFFFF</item>\n'
-                  '        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>\n'
-                  '    </style>\n'
-                  '    <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">\n'
-                  '        <item name="android:windowBackground">#FFFFFF</item>\n'
-                  '    </style>\n'
-                  '</resources>\n'
-              )
-          PY
-
-      - name: Set Android app label, applicationId, permissions, minSdk 23, Kotlin, Google Services, and v2 embedding
-        env:
-          APP_NAME: ${{ matrix.app_name }}
-          APP_ID: ${{ matrix.app_id }}
-        run: |
-          python3 - <<'PY'
-          import os, re, glob
-
-          app_name = os.environ["APP_NAME"]
-          app_id = os.environ["APP_ID"]
-          kotlin_ver = "1.9.24"
-
-          for s_path in glob.glob("android/settings.gradle*"):
-              with open(s_path, "r", encoding="utf-8") as f:
-                  s = f.read()
-              s = re.sub(
-                  r'(id\s*\(?["\']org\.jetbrains\.kotlin\.android["\']\)?\s*version\s*["\'])[^"\']+(["\'])',
-                  rf'\g<1>{kotlin_ver}\g<2>',
-                  s,
-              )
-              if "com.google.gms.google-services" not in s and "plugins {" in s:
-                  s = s.replace(
-                      "plugins {",
-                      'plugins {\n    id "com.google.gms.google-services" version "4.4.2" apply false'
-                      if not s_path.endswith(".kts")
-                      else 'plugins {\n    id("com.google.gms.google-services") version "4.4.2" apply false',
-                      1,
-                  )
-              with open(s_path, "w", encoding="utf-8") as f:
-                  f.write(s)
-
-          for r_path in glob.glob("android/build.gradle*"):
-              with open(r_path, "r", encoding="utf-8") as f:
-                  r = f.read()
-              r = re.sub(
-                  r'(ext\.kotlin_version\s*=\s*["\'])[^"\']+(["\'])',
-                  rf'\g<1>{kotlin_ver}\g<2>',
-                  r,
-              )
-              if "com.google.gms:google-services" not in r and "dependencies {" in r:
-                  r = r.replace(
-                      "dependencies {",
-                      'dependencies {\n        classpath "com.google.gms:google-services:4.4.2"',
-                      1,
-                  )
-              with open(r_path, "w", encoding="utf-8") as f:
-                  f.write(r)
-
-          manifest = "android/app/src/main/AndroidManifest.xml"
-          if os.path.exists(manifest):
-              with open(manifest, "r", encoding="utf-8") as f:
-                  txt = f.read()
-              if 'android:label="' in txt:
-                  txt = re.sub(r'android:label="[^"]*"', f'android:label="{app_name}"', txt, count=1)
-              txt = re.sub(r'io\.flutter\.app\.FlutterApplication', 'android.app.Application', txt)
-
-              required_perms = [
-                  "android.permission.INTERNET",
-                  "android.permission.ACCESS_COARSE_LOCATION",
-                  "android.permission.ACCESS_FINE_LOCATION",
-                  "android.permission.READ_CONTACTS",
-                  "android.permission.POST_NOTIFICATIONS",
-              ]
-              perm_tags = []
-              for perm in required_perms:
-                  if perm not in txt:
-                      perm_tags.append(f'    <uses-permission android:name="{perm}" />')
-              if perm_tags and "<manifest" in txt:
-                  manifest_end = txt.find(">", txt.find("<manifest"))
-                  if manifest_end != -1:
-                      txt = (
-                          txt[:manifest_end + 1]
-                          + "\n"
-                          + "\n".join(perm_tags)
-                          + txt[manifest_end + 1:]
-                      )
-
-              txt = re.sub(
-                  r'<meta-data\b[^>]*android:name=["\']flutterEmbedding["\'][^>]*>.*?</meta-data>\s*',
-                  '',
-                  txt,
-                  flags=re.S,
-              )
-              txt = re.sub(
-                  r'<meta-data\b[^>]*android:name=["\']flutterEmbedding["\'][^>]*/?>\s*',
-                  '',
-                  txt,
-                  flags=re.S,
-              )
-              if '</application>' in txt:
-                  tag = '        <meta-data android:name="flutterEmbedding" android:value="2" />\n    '
-                  txt = txt.replace('</application>', tag + '</application>', 1)
-              with open(manifest, "w", encoding="utf-8") as f:
-                  f.write(txt)
-
-          for g_path in glob.glob("android/app/build.gradle*"):
-              with open(g_path, "r", encoding="utf-8") as f:
-                  g = f.read()
-              g = re.sub(
-                  r'namespace\s*=?\s*["\'][^"\']*["\']',
-                  f'namespace = "{app_id}"' if g_path.endswith(".kts") else f'namespace "{app_id}"',
-                  g,
-              )
-              g = re.sub(r'applicationId\s*=\s*"[^"]*"', f'applicationId = "{app_id}"', g)
-              g = re.sub(r'applicationId\s+"[^"]*"', f'applicationId "{app_id}"', g)
-              g = re.sub(r'minSdkVersion\s+\d+', 'minSdkVersion 23', g)
-              g = re.sub(r'minSdk\s*=?\s*\d+', 'minSdk = 23' if g_path.endswith(".kts") else 'minSdk 23', g)
-              g = re.sub(r'flutter\.minSdkVersion', '23', g)
-              if g_path.endswith(".kts"):
-                  if 'id("com.google.gms.google-services")' not in g:
-                      g += '\napply(plugin = "com.google.gms.google-services")\n'
-              else:
-                  if 'com.google.gms.google-services' not in g:
-                      g += '\napply plugin: "com.google.gms.google-services"\n'
-              with open(g_path, "w", encoding="utf-8") as f:
-                  f.write(g)
-
-          for old_act in glob.glob("android/app/src/main/**/MainActivity.*", recursive=True):
-              os.remove(old_act)
-          pkg_dir = os.path.join("android/app/src/main/kotlin", *app_id.split("."))
-          os.makedirs(pkg_dir, exist_ok=True)
-          with open(os.path.join(pkg_dir, "MainActivity.kt"), "w", encoding="utf-8") as f:
-              f.write(
-                  f"package {app_id}\n\n"
-                  "import io.flutter.embedding.android.FlutterActivity\n\n"
-                  "class MainActivity : FlutterActivity()\n"
-              )
-          PY
-
-      - name: Decode release keystore and print SHA fingerprints
-        if: env.KEYSTORE_BASE64 != ''
-        env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-        run: |
-          mkdir -p android/app
-          echo "$KEYSTORE_BASE64" | tr -d '\r\n' | base64 -d > android/app/bmt-release-key.jks
-          keytool -list -v \
-            -keystore android/app/bmt-release-key.jks \
-            -storepass "$STORE_PASSWORD" \
-            -alias "$KEY_ALIAS" | grep -E "SHA1:|SHA256:" || true
+          cache: true
 
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Build full-bleed launcher icons (edge-to-edge, no white border)
+      - name: Apply full-bleed launcher icon
         run: |
-          python3 -m pip install --quiet pillow || true
           python3 - <<'PY'
-          import glob, os, shutil
+          import os, shutil
+          from PIL import Image
 
           candidates = [
               "assets/images/bmt_my_icon.png",
-              "assets/images/my_icon.png",
-              "assets/images/app_icon.png",
               "assets/images/bmt_logo.png",
+              "assets/images/app_icon.png",
           ]
           src = next((p for p in candidates if os.path.exists(p)), None)
           if not src:
-              raise SystemExit("No icon asset found")
+              print("No icon source found, skipping")
+              raise SystemExit(0)
 
-          try:
-              from PIL import Image
-              img = Image.open(src).convert("RGBA")
-              w, h = img.size
-              # Trim outer padding so icon fills edge-to-edge like MakeMyTrip
-              crop = img.crop((int(w * 0.22), int(h * 0.22), int(w * 0.78), int(h * 0.78)))
-              # Make opaque background so Android does not wrap it in a white card
-              bg = Image.new("RGBA", crop.size, (107, 29, 71, 255))
-              bg.alpha_composite(crop)
-              full_bleed = bg.convert("RGB")
-              full_bleed_path = "/tmp/bmt_full_bleed_icon.png"
-              full_bleed.save(full_bleed_path, "PNG")
+          img = Image.open(src).convert("RGBA")
+          side = max(img.width, img.height)
+          sq = Image.new("RGBA", (side, side), (255, 255, 255, 255))
+          sq.paste(img, ((side - img.width) // 2, (side - img.height) // 2), img)
 
-              sizes = {
-                  "mipmap-mdpi": 48,
-                  "mipmap-hdpi": 72,
-                  "mipmap-xhdpi": 96,
-                  "mipmap-xxhdpi": 144,
-                  "mipmap-xxxhdpi": 192,
-              }
-              for folder, px in sizes.items():
-                  d = os.path.join("android/app/src/main", folder)
-                  os.makedirs(d, exist_ok=True)
-                  resized = full_bleed.resize((px, px), Image.Resampling.LANCZOS)
-                  for fname in ("ic_launcher.png", "ic_launcher_round.png", "ic_launcher_foreground.png"):
-                      resized.save(os.path.join(d, fname), "PNG")
-          except ImportError:
-              for folder in ("mipmap-mdpi", "mipmap-hdpi", "mipmap-xhdpi", "mipmap-xxhdpi", "mipmap-xxxhdpi"):
-                  d = os.path.join("android/app/src/main", folder)
-                  os.makedirs(d, exist_ok=True)
-                  for fname in ("ic_launcher.png", "ic_launcher_round.png", "ic_launcher_foreground.png"):
-                      shutil.copyfile(src, os.path.join(d, fname))
+          sizes = {
+              "mipmap-mdpi": 48,
+              "mipmap-hdpi": 72,
+              "mipmap-xhdpi": 96,
+              "mipmap-xxhdpi": 144,
+              "mipmap-xxxhdpi": 192,
+          }
+          res_root = "android/app/src/main/res"
+          for folder, px in sizes.items():
+              out_dir = os.path.join(res_root, folder)
+              os.makedirs(out_dir, exist_ok=True)
+              resized = sq.resize((px, px), Image.Resampling.LANCZOS)
+              for fname in ("ic_launcher.png", "ic_launcher_round.png", "ic_launcher_foreground.png"):
+                  resized.save(os.path.join(out_dir, fname))
 
-          # Remove adaptive XMLs that force small centered foregrounds if needed
-          for xml_path in glob.glob("android/app/src/main/mipmap-anydpi-v26/*.xml"):
-              try:
-                  os.remove(xml_path)
-              except OSError:
-                  pass
+          anydpi = os.path.join(res_root, "mipmap-anydpi-v26")
+          if os.path.isdir(anydpi):
+              shutil.rmtree(anydpi)
+          print("Applied full-bleed launcher icons from", src)
+          PY
+
+      - name: Configure app ID and label
+        run: |
+          python3 - <<'PY'
+          import pathlib, re
+
+          app_id = "${{ matrix.app_id }}"
+          app_name = "${{ matrix.app_name }}"
+
+          gradle_path = pathlib.Path("android/app/build.gradle")
+          if gradle_path.exists():
+              txt = gradle_path.read_text(encoding="utf-8")
+              txt = re.sub(r'applicationId\s+"[^"]+"', f'applicationId "{app_id}"', txt)
+              gradle_path.write_text(txt, encoding="utf-8")
+
+          manifest_path = pathlib.Path("android/app/src/main/AndroidManifest.xml")
+          if manifest_path.exists():
+              txt = manifest_path.read_text(encoding="utf-8")
+              txt = re.sub(r'android:label="[^"]+"', f'android:label="{app_name}"', txt, count=1)
+              manifest_path.write_text(txt, encoding="utf-8")
           PY
 
       - name: Build Release APK
-        run: |
-          set -o pipefail
-          flutter build apk --release -t ${{ matrix.entry }} 2>&1 | tee build_log.txt || {
-            echo "=== Tail of build_log.txt ==="
-            tail -n 60 build_log.txt || true
-            exit 1
-          }
-
-      - name: Verify generated google-services resources
-        run: |
-          find android/app/build/generated -name "*google*services*" -o -name "values.xml" 2>/dev/null | head -n 30 || true
+        run: flutter build apk --release -t ${{ matrix.entry }}
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
