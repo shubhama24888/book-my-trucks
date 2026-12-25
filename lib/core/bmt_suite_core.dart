@@ -1,3 +1,5 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -58,11 +60,45 @@ class BmtLoadRecord {
     required this.otp,
     required this.status,
   });
+
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'pickup': pickup,
+        'drop': drop,
+        'stop2': stop2,
+        'vehicleType': vehicleType,
+        'isHeavy': isHeavy,
+        'material': material,
+        'weightTon': weightTon,
+        'distanceKm': distanceKm,
+        'fareInr': fareInr,
+        'otp': otp,
+        'status': status,
+        'updatedAt': FieldValue.serverTimestamp(),
+      };
+
+  factory BmtLoadRecord.fromMap(Map<String, dynamic> m) => BmtLoadRecord(
+        id: (m['id'] ?? 'BMT-000').toString(),
+        pickup: (m['pickup'] ?? '').toString(),
+        drop: (m['drop'] ?? '').toString(),
+        stop2: (m['stop2'] ?? '').toString(),
+        vehicleType: (m['vehicleType'] ?? '').toString(),
+        isHeavy: m['isHeavy'] == true,
+        material: (m['material'] ?? '').toString(),
+        weightTon: (m['weightTon'] as num?)?.toDouble() ?? 1,
+        distanceKm: (m['distanceKm'] as num?)?.toDouble() ?? 50,
+        fareInr: (m['fareInr'] as num?)?.toInt() ?? 0,
+        otp: (m['otp'] ?? '0000').toString(),
+        status: (m['status'] ?? 'Pending').toString(),
+      );
 }
 
 class BmtStore extends ChangeNotifier {
   static final BmtStore instance = BmtStore._();
   BmtStore._();
+
+  bool firebaseReady = false;
+  FirebaseFirestore? _db;
 
   String lang = 'hi';
   double commissionPct = 8;
@@ -95,6 +131,38 @@ class BmtStore extends ChangeNotifier {
     ),
   ];
 
+  Future<void> initFirebaseAndSync() async {
+    try {
+      if (Firebase.apps.isEmpty) {
+        await Firebase.initializeApp();
+      }
+      _db = FirebaseFirestore.instance;
+      firebaseReady = true;
+
+      _db!.collection('config').doc('app_rules').snapshots().listen((snap) {
+        final data = snap.data();
+        if (data == null) return;
+        commissionPct = (data['commissionPct'] as num?)?.toDouble() ?? commissionPct;
+        gstPct = (data['gstPct'] as num?)?.toDouble() ?? gstPct;
+        baseRatePerKm = (data['baseRatePerKm'] as num?)?.toDouble() ?? baseRatePerKm;
+        notifyListeners();
+      });
+
+      _db!.collection('loads').orderBy('updatedAt', descending: true).snapshots().listen((qs) {
+        final items = qs.docs.map((d) => BmtLoadRecord.fromMap(d.data())).toList();
+        if (items.isNotEmpty) {
+          loads
+            ..clear()
+            ..addAll(items);
+          notifyListeners();
+        }
+      });
+    } catch (_) {
+      firebaseReady = false;
+    }
+    notifyListeners();
+  }
+
   int calcFare(double km, double weightTon) {
     final base = km * baseRatePerKm + weightTon * 180;
     final comm = base * (commissionPct / 100);
@@ -102,7 +170,7 @@ class BmtStore extends ChangeNotifier {
     return (base + comm + gst).round();
   }
 
-  void addLoad({
+  Future<void> addLoad({
     required String pickup,
     required String drop,
     String stop2 = '',
@@ -111,30 +179,32 @@ class BmtStore extends ChangeNotifier {
     required String material,
     required double weightTon,
     required double distanceKm,
-  }) {
-    final id = 'BMT-${600 + loads.length * 17}';
-    final otp = '${1000 + ((loads.length * 1379) % 8999)}';
-    loads.insert(
-      0,
-      BmtLoadRecord(
-        id: id,
-        pickup: pickup.trim().isEmpty ? 'Neem Ka Thana' : pickup.trim(),
-        drop: drop.trim().isEmpty ? 'Jaipur' : drop.trim(),
-        stop2: stop2.trim(),
-        vehicleType: vehicleType,
-        isHeavy: isHeavy,
-        material: material,
-        weightTon: weightTon,
-        distanceKm: distanceKm,
-        fareInr: calcFare(distanceKm, weightTon),
-        otp: otp,
-        status: isHeavy ? 'Pending Transporter' : 'Assigned to Driver',
-      ),
+  }) async {
+    final id = 'BMT-${600 + DateTime.now().millisecondsSinceEpoch % 9000}';
+    final otp = '${1000 + (DateTime.now().millisecondsSinceEpoch % 8999)}';
+    final rec = BmtLoadRecord(
+      id: id,
+      pickup: pickup.trim().isEmpty ? 'Neem Ka Thana' : pickup.trim(),
+      drop: drop.trim().isEmpty ? 'Jaipur' : drop.trim(),
+      stop2: stop2.trim(),
+      vehicleType: vehicleType,
+      isHeavy: isHeavy,
+      material: material,
+      weightTon: weightTon,
+      distanceKm: distanceKm,
+      fareInr: calcFare(distanceKm, weightTon),
+      otp: otp,
+      status: isHeavy ? 'Pending Transporter' : 'Assigned to Driver',
     );
+    loads.insert(0, rec);
     notifyListeners();
+
+    if (_db != null) {
+      await _db!.collection('loads').doc(id).set(rec.toMap(), SetOptions(merge: true));
+    }
   }
 
-  void setStatus(String id, String status) {
+  Future<void> setStatus(String id, String status) async {
     for (final l in loads) {
       if (l.id == id) {
         l.status = status;
@@ -142,18 +212,42 @@ class BmtStore extends ChangeNotifier {
       }
     }
     notifyListeners();
+
+    if (_db != null) {
+      await _db!.collection('loads').doc(id).set({
+        'status': status,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    }
   }
 
-  void removeLoad(String id) {
+  Future<void> removeLoad(String id) async {
     loads.removeWhere((l) => l.id == id);
     notifyListeners();
+
+    if (_db != null) {
+      await _db!.collection('loads').doc(id).delete();
+    }
   }
 
-  void updateRules({required double comm, required double gst, required double rate}) {
+  Future<void> updateRules({
+    required double comm,
+    required double gst,
+    required double rate,
+  }) async {
     commissionPct = comm;
     gstPct = gst;
     baseRatePerKm = rate;
     notifyListeners();
+
+    if (_db != null) {
+      await _db!.collection('config').doc('app_rules').set({
+        'commissionPct': comm,
+        'gstPct': gst,
+        'baseRatePerKm': rate,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    }
   }
 
   void toggleLang() {
@@ -214,6 +308,12 @@ class _BmtRoleShellState extends State<BmtRoleShell> {
   String _material = 'TMT Sariya';
 
   @override
+  void initState() {
+    super.initState();
+    BmtStore.instance.initFirebaseAndSync();
+  }
+
+  @override
   void dispose() {
     _pickup.dispose();
     _drop.dispose();
@@ -241,7 +341,19 @@ class _BmtRoleShellState extends State<BmtRoleShell> {
 
         return Scaffold(
           appBar: AppBar(
-            title: Text(widget.title, style: const TextStyle(fontWeight: FontWeight.w800)),
+            title: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(widget.title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+                Text(
+                  store.firebaseReady ? 'Firestore Live Sync ON' : 'Local Mode',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: store.firebaseReady ? BmtBrandTheme.greenDark : Colors.grey,
+                  ),
+                ),
+              ],
+            ),
             actions: [
               TextButton(
                 onPressed: store.toggleLang,
@@ -340,7 +452,7 @@ class _BmtRoleShellState extends State<BmtRoleShell> {
                           rate: double.tryParse(_rate.text) ?? 35,
                         ),
                         style: FilledButton.styleFrom(backgroundColor: BmtBrandTheme.sky),
-                        child: const Text('SAVE RULES'),
+                        child: const Text('SAVE & SYNC RULES'),
                       ),
                     ],
                   ),
