@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_firestore/cloud_firestore.dart' as fs;
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -74,7 +74,7 @@ class BmtLoadRecord {
         'fareInr': fareInr,
         'otp': otp,
         'status': status,
-        'updatedAt': FieldValue.serverTimestamp(),
+        'updatedAt': fs.FieldValue.serverTimestamp(),
       };
 
   factory BmtLoadRecord.fromMap(Map<String, dynamic> m) => BmtLoadRecord(
@@ -98,7 +98,7 @@ class BmtStore extends ChangeNotifier {
   BmtStore._();
 
   bool firebaseReady = false;
-  FirebaseFirestore? _db;
+  fs.FirebaseFirestore? _db;
 
   String lang = 'hi';
   double commissionPct = 8;
@@ -136,7 +136,7 @@ class BmtStore extends ChangeNotifier {
       if (Firebase.apps.isEmpty) {
         await Firebase.initializeApp();
       }
-      _db = FirebaseFirestore.instance;
+      _db = fs.FirebaseFirestore.instance;
       firebaseReady = true;
 
       _db!.collection('config').doc('app_rules').snapshots().listen((snap) {
@@ -200,7 +200,7 @@ class BmtStore extends ChangeNotifier {
     notifyListeners();
 
     if (_db != null) {
-      await _db!.collection('loads').doc(id).set(rec.toMap(), SetOptions(merge: true));
+      await _db!.collection('loads').doc(id).set(rec.toMap(), fs.SetOptions(merge: true));
     }
   }
 
@@ -216,8 +216,8 @@ class BmtStore extends ChangeNotifier {
     if (_db != null) {
       await _db!.collection('loads').doc(id).set({
         'status': status,
-        'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
+        'updatedAt': fs.FieldValue.serverTimestamp(),
+      }, fs.SetOptions(merge: true));
     }
   }
 
@@ -245,8 +245,8 @@ class BmtStore extends ChangeNotifier {
         'commissionPct': comm,
         'gstPct': gst,
         'baseRatePerKm': rate,
-        'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
+        'updatedAt': fs.FieldValue.serverTimestamp(),
+      }, fs.SetOptions(merge: true));
     }
   }
 
