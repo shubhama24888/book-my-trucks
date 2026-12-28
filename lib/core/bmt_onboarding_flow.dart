@@ -148,7 +148,6 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
   bool _otpSent = false;
   String? _verificationId;
   int? _resendToken;
-  int _otpAttempt = 0;
   String? _otpError;
   String? _otpInfo;
   bool _phoneVerified = false;
@@ -157,6 +156,7 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
   @override
   void initState() {
     super.initState();
+    _applyWhiteSystemBars();
     _bootstrap();
   }
 
@@ -165,6 +165,19 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
     _phoneCtrl.dispose();
     _otpCtrl.dispose();
     super.dispose();
+  }
+
+  void _applyWhiteSystemBars() {
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    SystemChrome.setSystemUIOverlayStyle(
+      const SystemUiOverlayStyle(
+        statusBarColor: Colors.white,
+        statusBarIconBrightness: Brightness.dark,
+        systemNavigationBarColor: Colors.white,
+        systemNavigationBarDividerColor: Colors.white,
+        systemNavigationBarIconBrightness: Brightness.dark,
+      ),
+    );
   }
 
   String _roleAppId() {
@@ -278,12 +291,10 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
       return;
     }
 
-    final nextAttempt = _otpAttempt + 1;
     setState(() {
       _sendingOtp = true;
       _otpError = null;
       _otpInfo = null;
-      _otpAttempt = nextAttempt;
       if (isResend) {
         _otpCtrl.clear();
         _verificationId = null;
@@ -319,7 +330,7 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
             _otpSent = true;
             _phoneVerified = true;
             _otpError = null;
-            _otpInfo = _isHindi ? 'मोबाइल नंबर वेरिफाई हो गया।' : 'Mobile verified.';
+            _otpInfo = _isHindi ? 'मोबाइल वेरिफाई हो गया।' : 'Mobile verified.';
           });
           await _openGooglePermissionPopup();
         },
@@ -327,8 +338,7 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
           if (!mounted) return;
           setState(() {
             _sendingOtp = false;
-            _otpError =
-                'OTP error (#$nextAttempt): [${e.code}] ${e.message ?? "Verification failed"}';
+            _otpError = 'OTP error: [${e.code}] ${e.message ?? "Verification failed"}';
           });
         },
         codeSent: (String verificationId, int? resendToken) {
@@ -339,9 +349,9 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
             _verificationId = verificationId;
             _resendToken = resendToken;
             _otpError = null;
-            _otpInfo = _isHindi
-                ? 'OTP भेजा गया (प्रयास #$nextAttempt)।'
-                : 'OTP sent (attempt #$nextAttempt).';
+            _otpInfo = isResend
+                ? (_isHindi ? 'OTP दोबारा भेजा गया।' : 'OTP resent.')
+                : (_isHindi ? 'OTP भेजा गया।' : 'OTP sent.');
           });
         },
         codeAutoRetrievalTimeout: (String verificationId) {
@@ -353,7 +363,7 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
       if (!mounted) return;
       setState(() {
         _sendingOtp = false;
-        _otpError = 'OTP error (#$nextAttempt): $e';
+        _otpError = 'OTP error: $e';
       });
     }
   }
@@ -626,7 +636,7 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
     );
   }
 
-  Widget _buildLanguageFlashSwitch() {
+  Widget _buildLanguageSwitch() {
     return InkWell(
       onTap: _toggleLanguage,
       borderRadius: BorderRadius.circular(20),
@@ -640,14 +650,27 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _buildMyLogoBadge(size: 20),
-            const SizedBox(width: 6),
             Text(
-              _isHindi ? 'EN' : 'हिंदी',
-              style: const TextStyle(
-                color: _plum,
-                fontWeight: FontWeight.w800,
-                fontSize: 13,
+              'EN',
+              style: TextStyle(
+                color: !_isHindi ? _plum : const Color(0xFF7B6B7D),
+                fontWeight: !_isHindi ? FontWeight.w900 : FontWeight.w600,
+                fontSize: 12.5,
+              ),
+            ),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 4),
+              child: Text(
+                '/',
+                style: TextStyle(color: Color(0xFF9CA3AF), fontSize: 12),
+              ),
+            ),
+            Text(
+              'हि',
+              style: TextStyle(
+                color: _isHindi ? _plum : const Color(0xFF7B6B7D),
+                fontWeight: _isHindi ? FontWeight.w900 : FontWeight.w600,
+                fontSize: 12.5,
               ),
             ),
           ],
@@ -658,6 +681,7 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
 
   @override
   Widget build(BuildContext context) {
+    _applyWhiteSystemBars();
     final accent = widget.effectiveAccent == const Color(0xFF4A154B)
         ? _plum
         : widget.effectiveAccent;
@@ -698,7 +722,7 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   _buildHeaderBrandLogo(),
-                  _buildLanguageFlashSwitch(),
+                  _buildLanguageSwitch(),
                 ],
               ),
               const SizedBox(height: 28),
