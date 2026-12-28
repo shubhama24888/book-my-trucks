@@ -200,7 +200,6 @@ jobs:
           app_id = "${{ matrix.app_id }}"
           app_name = "${{ matrix.app_name }}"
 
-          # 1. Declare Google Services Gradle plugin if missing
           for spath in (pathlib.Path("android/settings.gradle"), pathlib.Path("android/settings.gradle.kts")):
               if spath.exists():
                   stxt = spath.read_text(encoding="utf-8")
@@ -225,7 +224,6 @@ jobs:
                       rtxt = rtxt.replace("dependencies {\n", "dependencies {\n" + line, 1)
                       rpath.write_text(rtxt, encoding="utf-8")
 
-          # 2. Extract matching client from google-services.json and write XML fallback safely
           gs_path = pathlib.Path("android/app/google-services.json")
           if gs_path.exists():
               try:
@@ -265,7 +263,6 @@ jobs:
               except Exception:
                   pass
 
-          # 3. Update app-level build.gradle(.kts) without resValue
           for gpath in (pathlib.Path("android/app/build.gradle"), pathlib.Path("android/app/build.gradle.kts")):
               if gpath.exists():
                   txt = gpath.read_text(encoding="utf-8")
@@ -277,7 +274,6 @@ jobs:
                   txt = re.sub(r'minSdkVersion\s+\d+', 'minSdkVersion 23', txt)
                   txt = re.sub(r'minSdk\s*=?\s*\d+', 'minSdk = 23', txt)
 
-                  # Remove any previously injected resValue lines that cause AGP errors
                   txt = re.sub(r'\n?// BMT_FIREBASE_RES_INJECTED[^\n]*\n', '\n', txt)
                   txt = re.sub(r'^\s*android\.defaultConfig\.resValue\([^\n]+\n', '', txt, flags=re.MULTILINE)
                   txt = re.sub(r'^\s*resValue\s+"string"[^\n]+\n', '', txt, flags=re.MULTILINE)
@@ -361,6 +357,29 @@ jobs:
             sleep 25
           done
           exit 1
+
+      - name: Print APK SHA-1 and SHA-256 fingerprints
+        run: |
+          APK="build/app/outputs/flutter-apk/app-release.apk"
+          echo "=== Fingerprints for ${{ matrix.app_id }} ==="
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n 1)"
+          if [ -n "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --print-certs "$APK" | grep -iE "SHA-1|SHA-256" || true
+          fi
+          python3 - <<'PY'
+          import hashlib, pathlib, zipfile
+          apk = pathlib.Path("build/app/outputs/flutter-apk/app-release.apk")
+          if apk.exists():
+              with zipfile.ZipFile(apk) as z:
+                  certs = [n for n in z.namelist() if n.startswith("META-INF/") and (n.endswith(".RSA") or n.endswith(".DSA") or n.endswith(".EC"))]
+                  for name in certs:
+                      data = z.read(name)
+                      sha1 = ":".join(f"{b:02X}" for b in hashlib.sha1(data).digest())
+                      sha256 = ":".join(f"{b:02X}" for b in hashlib.sha256(data).digest())
+                      print(f"CERT_FILE={name}")
+                      print(f"SHA1={sha1}")
+                      print(f"SHA256={sha256}")
+          PY
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
