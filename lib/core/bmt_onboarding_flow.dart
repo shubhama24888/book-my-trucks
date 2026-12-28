@@ -152,6 +152,7 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
   String? _otpInfo;
   bool _phoneVerified = false;
   bool _googlePopupOpen = false;
+  bool _navigatingToDashboard = false;
 
   @override
   void initState() {
@@ -409,8 +410,56 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
     }
   }
 
+  Widget _buildDashboardTarget(String label) {
+    return widget.homeScreen ??
+        BmtRoleShell(
+          role: widget.effectiveRole,
+          title: label.isEmpty ? widget.effectiveLabel : label,
+        );
+  }
+
+  Future<void> _goToDashboard({
+    required BuildContext dialogCtx,
+    required String label,
+  }) async {
+    if (_navigatingToDashboard) return;
+    _navigatingToDashboard = true;
+
+    try {
+      await BmtOnboardingPrefs.saveProfile(label);
+      await BmtOnboardingPrefs.setKycCompleted(true);
+    } catch (_) {}
+
+    if (!mounted) return;
+
+    if (Navigator.of(dialogCtx).canPop()) {
+      Navigator.of(dialogCtx).pop();
+    }
+
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    if (!mounted) return;
+
+    setState(() {
+      _profileLabel = label;
+      _stage = _GateStage.done;
+    });
+
+    final nav = Navigator.of(context, rootNavigator: true);
+    if (nav.mounted) {
+      unawaited(
+        nav.pushAndRemoveUntil(
+          MaterialPageRoute<void>(
+            builder: (_) => _buildDashboardTarget(label),
+          ),
+          (route) => false,
+        ),
+      );
+    }
+    _navigatingToDashboard = false;
+  }
+
   Future<void> _openGooglePermissionPopup({String? previousError}) async {
-    if (!mounted || _googlePopupOpen) return;
+    if (!mounted) return;
     _googlePopupOpen = true;
 
     bool signing = false;
@@ -419,7 +468,7 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
     try {
       await showDialog<void>(
         context: context,
-        barrierDismissible: false,
+        barrierDismissible: true,
         builder: (ctx) => StatefulBuilder(
           builder: (dialogCtx, setDialogState) {
             Future<void> triggerGoogleSignIn() async {
@@ -447,8 +496,8 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
                   setDialogState(() {
                     signing = false;
                     popupError = _isHindi
-                        ? 'Google अकाउंट नहीं चुना गया। दोबारा अनुमति दें।'
-                        : 'Google account not selected. Try Allow again.';
+                        ? 'Google अकाउंट नहीं चुना गया। दोबारा अनुमति दें या "बाद में" दबाएँ।'
+                        : 'Google account not selected. Tap Allow or Later.';
                   });
                   return;
                 }
@@ -472,17 +521,8 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
                 final label = phone.isNotEmpty
                     ? '${widget.effectiveLabel} · ${name.isNotEmpty ? name : email} (+91 $phone)'
                     : '${widget.effectiveLabel} · ${name.isNotEmpty ? name : email}';
-                await BmtOnboardingPrefs.saveProfile(label);
-                await BmtOnboardingPrefs.setKycCompleted(true);
 
-                if (!mounted) return;
-                setState(() {
-                  _profileLabel = label;
-                  _stage = _GateStage.done;
-                });
-                if (Navigator.of(dialogCtx).canPop()) {
-                  Navigator.of(dialogCtx).pop();
-                }
+                await _goToDashboard(dialogCtx: dialogCtx, label: label);
               } catch (e) {
                 setDialogState(() {
                   signing = false;
@@ -536,12 +576,19 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
               ),
               actions: [
                 TextButton(
-                  onPressed: signing
-                      ? null
-                      : () => Navigator.of(dialogCtx).pop(),
+                  onPressed: () {
+                    final phone = _normalizeDigits(_phoneCtrl.text);
+                    final label = phone.isNotEmpty
+                        ? '${widget.effectiveLabel} · +91 $phone'
+                        : widget.effectiveLabel;
+                    unawaited(_goToDashboard(dialogCtx: dialogCtx, label: label));
+                  },
                   child: Text(
                     _isHindi ? 'बाद में' : 'Later',
-                    style: const TextStyle(color: Color(0xFF6B7280)),
+                    style: const TextStyle(
+                      color: Color(0xFF374151),
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
                 ElevatedButton(
@@ -703,17 +750,13 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
     }
 
     if (_stage == _GateStage.done) {
-      return widget.homeScreen ??
-          BmtRoleShell(
-            role: widget.effectiveRole,
-            title: _profileLabel.isEmpty ? widget.effectiveLabel : _profileLabel,
-          );
+      return _buildDashboardTarget(_profileLabel);
     }
 
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
