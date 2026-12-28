@@ -14,11 +14,11 @@
       },
       "oauth_client": [
         {
-          "client_id": "911972950997-ie96sfkjt4720krfrtbldnf89nfplsr2.apps.googleusercontent.com",
+          "client_id": "911972950997-4ffebelf9pnrrhkhpokp2kpec8i0bk0f.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
             "package_name": "com.bookmytrucks.app.admin",
-            "certificate_hash": "15dba3f1de8749e1e47c235e1e43c92307cacbfd"
+            "certificate_hash": "15dba3f1deb749e1e47c255e1e43c62307cacbfd"
           }
         },
         {
@@ -51,11 +51,11 @@
       },
       "oauth_client": [
         {
-          "client_id": "911972950997-7nhbuii1j11ussqk4p64titti1aj6r6j.apps.googleusercontent.com",
+          "client_id": "911972950997-hi1u7pqqvvjtih8q7jj3b3p0h7fm5r0v.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
             "package_name": "com.bookmytrucks.app.customer",
-            "certificate_hash": "15dba3f1de8749e1e47c235e1e43c92307cacbfd"
+            "certificate_hash": "15dba3f1deb749e1e47c255e1e43c62307cacbfd"
           }
         },
         {
@@ -88,11 +88,11 @@
       },
       "oauth_client": [
         {
-          "client_id": "911972950997-crbc6sqk6eolm0vhl1fpob3cqd8ffb3d.apps.googleusercontent.com",
+          "client_id": "911972950997-1er2tdsq4edllah4q2klbq1calmtna5d.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
             "package_name": "com.bookmytrucks.app.driver",
-            "certificate_hash": "15dba3f1de8749e1e47c235e1e43c92307cacbfd"
+            "certificate_hash": "15dba3f1deb749e1e47c255e1e43c62307cacbfd"
           }
         },
         {
@@ -125,11 +125,11 @@
       },
       "oauth_client": [
         {
-          "client_id": "911972950997-qhojndqacsbscq1hvkhk76bq69oi2rj5.apps.googleusercontent.com",
+          "client_id": "911972950997-1g3vbsq4dvc65u3ltu2vgokucth52jp6.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
             "package_name": "com.bookmytrucks.app.transporter",
-            "certificate_hash": "15dba3f1de8749e1e47c235e1e43c92307cacbfd"
+            "certificate_hash": "15dba3f1deb749e1e47c255e1e43c62307cacbfd"
           }
         },
         {
