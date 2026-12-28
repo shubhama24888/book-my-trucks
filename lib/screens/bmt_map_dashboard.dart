@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -20,6 +21,20 @@ class _VehicleOption {
     required this.baseFare,
     required this.perKm,
     required this.eta,
+  });
+}
+
+class _LiveTruck {
+  final String id;
+  final Offset baseOffset;
+  final String eta;
+  final double angle;
+
+  const _LiveTruck({
+    required this.id,
+    required this.baseOffset,
+    required this.eta,
+    required this.angle,
   });
 }
 
@@ -117,15 +132,12 @@ class _BmtMapDashboardScreenState extends State<BmtMapDashboardScreen> {
     ),
   ];
 
-  @override
-  void dispose() {
-    _pickupCtrl.dispose();
-    _dropCtrl.dispose();
-    _multiDropCtrl.dispose();
-    _tonCtrl.dispose();
-    _kmCtrl.dispose();
-    super.dispose();
-  }
+  final List<_LiveTruck> _liveTrucks = const [
+    _LiveTruck(id: 'T1', baseOffset: Offset(110, 190), eta: '4 min', angle: 0.4),
+    _LiveTruck(id: 'T2', baseOffset: Offset(180, 240), eta: '7 min', angle: -0.2),
+    _LiveTruck(id: 'T3', baseOffset: Offset(290, 110), eta: '12 min', angle: 0.15),
+    _LiveTruck(id: 'T4', baseOffset: Offset(230, 310), eta: '15 min', angle: 0.6),
+  ];
 
   int _estimatedFare() {
     final km = int.tryParse(_kmCtrl.text.trim()) ?? 120;
@@ -242,7 +254,7 @@ class _BmtMapDashboardScreenState extends State<BmtMapDashboardScreen> {
       backgroundColor: Colors.white,
       body: Stack(
         children: [
-          // 1. Full-screen interactive map canvas
+          // 1. Full-screen interactive map with truck markers
           Positioned.fill(
             child: GestureDetector(
               onPanUpdate: (details) {
@@ -253,9 +265,49 @@ class _BmtMapDashboardScreenState extends State<BmtMapDashboardScreen> {
                   offset: _mapPan,
                   child: Transform.scale(
                     scale: _mapZoom.clamp(0.8, 1.8),
-                    child: CustomPaint(
-                      painter: _BmtRoadMapPainter(accent: _plum),
-                      child: const SizedBox.expand(),
+                    child: Stack(
+                      children: [
+                        Positioned.fill(
+                          child: CustomPaint(
+                            painter: _BmtRoadMapPainter(accent: _plum),
+                          ),
+                        ),
+                        // Live Truck Markers on Map
+                        ..._liveTrucks.map((t) {
+                          return Positioned(
+                            left: t.baseOffset.dx,
+                            top: t.baseOffset.dy,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(6),
+                                    boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 4)],
+                                  ),
+                                  child: Text(
+                                    t.eta,
+                                    style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: _plum),
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Container(
+                                  width: 32,
+                                  height: 32,
+                                  decoration: const BoxDecoration(
+                                    color: _plum,
+                                    shape: BoxShape.circle,
+                                    boxShadow: [BoxShadow(color: Colors.black26, blurRadius: 4)],
+                                  ),
+                                  child: const Icon(Icons.local_shipping_rounded, color: Colors.white, size: 16),
+                                ),
+                              ],
+                            ),
+                          );
+                        }),
+                      ],
                     ),
                   ),
                 ),
@@ -309,15 +361,23 @@ class _BmtMapDashboardScreenState extends State<BmtMapDashboardScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Text(
-                                  widget.roleTitle,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: Color(0xFF111827),
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 15,
-                                  ),
+                                Row(
+                                  children: [
+                                    Text(
+                                      widget.roleTitle,
+                                      style: const TextStyle(
+                                        color: Color(0xFF111827),
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 15,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Container(
+                                      width: 6,
+                                      height: 6,
+                                      decoration: const BoxDecoration(color: Colors.green, shape: BoxShape.circle),
+                                    ),
+                                  ],
                                 ),
                                 Text(
                                   '${_pickupCtrl.text.isEmpty ? "Neem Ka Thana" : _pickupCtrl.text} → ${_dropCtrl.text.isEmpty ? "Jaipur" : _dropCtrl.text} · ₹$fare',
@@ -390,11 +450,11 @@ class _BmtMapDashboardScreenState extends State<BmtMapDashboardScreen> {
 
           // 4. Slide-up vehicle selector & load booking sheet
           DraggableScrollableSheet(
-            initialChildSize: 0.44,
-            minChildSize: 0.20,
-            maxChildSize: 0.86,
+            initialChildSize: 0.46,
+            minChildSize: 0.22,
+            maxChildSize: 0.88,
             snap: true,
-            snapSizes: const [0.20, 0.44, 0.86],
+            snapSizes: const [0.22, 0.46, 0.88],
             builder: (context, scrollController) {
               return Container(
                 decoration: const BoxDecoration(
@@ -427,10 +487,10 @@ class _BmtMapDashboardScreenState extends State<BmtMapDashboardScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          _isHindi ? 'वाहन चुनें (स्लाइड करें)' : 'Select Vehicle (Slide)',
+                          _isHindi ? 'वाहन चुनें (आसपास 4 ट्रक)' : 'Select Vehicle (4 Nearby)',
                           style: const TextStyle(
                             color: Color(0xFF111827),
-                            fontSize: 17,
+                            fontSize: 16.5,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
@@ -528,4 +588,254 @@ class _BmtMapDashboardScreenState extends State<BmtMapDashboardScreen> {
                             iconColor: _plum,
                             onChanged: (_) => setState(() {}),
                           ),
-          
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _CompactField(
+                            controller: _dropCtrl,
+                            label: _isHindi ? 'ड्रॉप' : 'Drop',
+                            icon: Icons.location_on,
+                            iconColor: const Color(0xFFDC2626),
+                            onChanged: (_) => setState(() {}),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    _CompactField(
+                      controller: _multiDropCtrl,
+                      label: _isHindi ? 'मल्टी-ड्रॉप (वैकल्पिक)' : 'Multi-drop (optional)',
+                      icon: Icons.alt_route,
+                      iconColor: const Color(0xFF6B7280),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          flex: 2,
+                          child: DropdownButtonFormField<String>(
+                            value: _selectedMaterial,
+                            decoration: InputDecoration(
+                              labelText: _isHindi ? 'मटेरियल' : 'Material',
+                              isDense: true,
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                            ),
+                            items: _materials
+                                .map((m) => DropdownMenuItem(value: m, child: Text(m, overflow: TextOverflow.ellipsis)))
+                                .toList(),
+                            onChanged: (val) {
+                              if (val != null) setState(() => _selectedMaterial = val);
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _CompactField(
+                            controller: _tonCtrl,
+                            label: _isHindi ? 'टन' : 'Ton',
+                            keyboardType: TextInputType.number,
+                            onChanged: (_) => setState(() {}),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _CompactField(
+                            controller: _kmCtrl,
+                            label: 'KM',
+                            keyboardType: TextInputType.number,
+                            onChanged: (_) => setState(() {}),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    ElevatedButton(
+                      onPressed: _bookLoad,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _plum,
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size.fromHeight(52),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      ),
+                      child: Text(
+                        _isHindi
+                            ? 'बुक लोड · ${selectedVehicle.nameHi} (₹$fare)'
+                            : 'BOOK LOAD · ${selectedVehicle.nameEn} (₹$fare)',
+                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    // Recent Loads Card
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF9FAFB),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: const Color(0xFFE5E7EB)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                _isHindi ? 'हालिया लोड (Recent Load)' : 'Recent Load',
+                                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: Color(0xFF374151)),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(color: _softPlum, borderRadius: BorderRadius.circular(6)),
+                                child: const Text('BMT-501', style: TextStyle(color: _plum, fontSize: 11, fontWeight: FontWeight.bold)),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Neem Ka Thana → Jaipur (120 KM) · 17ft Truck · TMT Sariya · 12T',
+                            style: const TextStyle(fontSize: 12, color: Color(0xFF4B5563)),
+                          ),
+                          const SizedBox(height: 4),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              const Text('OTP: 4829', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: _plum)),
+                              Text('₹10,240', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Color(0xFF111827))),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MapCircleBtn extends StatelessWidget {
+  final IconData icon;
+  final VoidCallback onTap;
+
+  const _MapCircleBtn({required this.icon, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      shape: const CircleBorder(),
+      elevation: 3,
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: SizedBox(
+          width: 40,
+          height: 40,
+          child: Icon(icon, color: const Color(0xFF4A154B), size: 20),
+        ),
+      ),
+    );
+  }
+}
+
+class _CompactField extends StatelessWidget {
+  final TextEditingController controller;
+  final String label;
+  final IconData? icon;
+  final Color? iconColor;
+  final TextInputType? keyboardType;
+  final ValueChanged<String>? onChanged;
+
+  const _CompactField({
+    required this.controller,
+    required this.label,
+    this.icon,
+    this.iconColor,
+    this.keyboardType,
+    this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: controller,
+      keyboardType: keyboardType,
+      onChanged: onChanged,
+      decoration: InputDecoration(
+        labelText: label,
+        isDense: true,
+        prefixIcon: icon == null ? null : Icon(icon, color: iconColor, size: 18),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+    );
+  }
+}
+
+class _BmtRoadMapPainter extends CustomPainter {
+  final Color accent;
+  const _BmtRoadMapPainter({required this.accent});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final bg = Paint()..color = const Color(0xFFF3F4F6);
+    canvas.drawRect(Offset.zero & size, bg);
+
+    final blockPaint = Paint()..color = const Color(0xFFE5E7EB);
+    for (double x = 24; x < size.width; x += 110) {
+      for (double y = 120; y < size.height * 0.68; y += 95) {
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(x, y, 76, 56),
+            const Radius.circular(10),
+          ),
+          blockPaint,
+        );
+      }
+    }
+
+    final roadPaint = Paint()
+      ..color = Colors.white
+      ..strokeWidth = 10
+      ..style = PaintingStyle.stroke;
+    for (double y = 110; y < size.height * 0.75; y += 95) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), roadPaint);
+    }
+    for (double x = 96; x < size.width; x += 110) {
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height * 0.75), roadPaint);
+    }
+
+    final p1 = Offset(size.width * 0.22, size.height * 0.42);
+    final p2 = Offset(size.width * 0.78, size.height * 0.25);
+    final routePath = Path()
+      ..moveTo(p1.dx, p1.dy)
+      ..cubicTo(
+        size.width * 0.45,
+        size.height * 0.46,
+        size.width * 0.56,
+        size.height * 0.22,
+        p2.dx,
+        p2.dy,
+      );
+
+    final routePaint = Paint()
+      ..color = accent
+      ..strokeWidth = 5
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
+    canvas.drawPath(routePath, routePaint);
+
+    canvas.drawCircle(p1, 9, Paint()..color = accent);
+    canvas.drawCircle(p1, 4, Paint()..color = Colors.white);
+    canvas.drawCircle(p2, 9, Paint()..color = const Color(0xFFDC2626));
+    canvas.drawCircle(p2, 4, Paint()..color = Colors.white);
+  }
+
+  @override
+  bool shouldRepaint(covariant _BmtRoadMapPainter oldDelegate) => false;
+}
