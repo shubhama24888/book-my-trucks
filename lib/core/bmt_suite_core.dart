@@ -113,12 +113,42 @@ class BmtStore extends ChangeNotifier {
   double baseRatePerKm = 35;
 
   final List<String> materials36 = const [
-    'TMT Sariya', 'Angles', 'Channels', 'Girders / Gater', 'MS Pipes', 'Sheets',
-    'Cement Bags', 'Bricks', 'Sand / Bajri', 'Stone Grit', 'Tiles & Marble', 'Paint',
-    'FMCG Boxes', 'Electronics', 'Furniture', 'Appliances', 'Textiles', 'Garments',
-    'Footwear', 'Pharma', 'Agro Grain', 'Fertilizer', 'Sugar Bags', 'Edible Oil',
-    'Auto Parts', 'Tyres', 'Batteries', 'Machinery', 'Hardware', 'Plumbing',
-    'Packaging', 'Paper Rolls', 'Plastic Granules', 'Scrap Metal', 'Solar Panels', 'General Cargo',
+    'TMT Sariya',
+    'Angles',
+    'Channels',
+    'Girders / Gater',
+    'MS Pipes',
+    'Sheets',
+    'Cement Bags',
+    'Bricks',
+    'Sand / Bajri',
+    'Stone Grit',
+    'Tiles & Marble',
+    'Paint',
+    'FMCG Boxes',
+    'Electronics',
+    'Furniture',
+    'Appliances',
+    'Textiles',
+    'Garments',
+    'Footwear',
+    'Pharma',
+    'Agro Grain',
+    'Fertilizer',
+    'Sugar Bags',
+    'Edible Oil',
+    'Auto Parts',
+    'Tyres',
+    'Batteries',
+    'Machinery',
+    'Hardware',
+    'Plumbing',
+    'Packaging',
+    'Paper Rolls',
+    'Plastic Granules',
+    'Scrap Metal',
+    'Solar Panels',
+    'General Cargo',
   ];
 
   final List<BmtLoadRecord> loads = [
@@ -136,7 +166,7 @@ class BmtStore extends ChangeNotifier {
       fareInr: 10240,
       commissionInr: 819,
       otp: '4829',
-      status: 'Pending Transporter',
+      status: 'Pending Bilty Approval',
     ),
   ];
 
@@ -214,7 +244,9 @@ class BmtStore extends ChangeNotifier {
       fareInr: fare,
       commissionInr: comm,
       otp: otp,
-      status: isHeavy ? 'Pending Bilty Approval' : 'Assigned to Driver',
+      status: isDirectFleet
+          ? 'Direct Fleet (₹0 Comm.)'
+          : (isHeavy ? 'Pending Bilty Approval' : 'Assigned to Driver'),
     );
     loads.insert(0, rec);
     notifyListeners();
@@ -325,6 +357,7 @@ class _BmtRoleShellState extends State<BmtRoleShell> {
 
   String _vehicle = '17ft Truck (Heavy)';
   String _material = 'TMT Sariya';
+  bool _directFleetMode = false;
 
   @override
   void initState() {
@@ -523,13 +556,93 @@ class _BmtRoleShellState extends State<BmtRoleShell> {
                 ),
                 const SizedBox(height: 14),
               ],
+              if (widget.role == BmtRole.transporter) ...[
+                BmtGlossCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text(
+                        'Transporter Direct Fleet Booking (₹0 Commission)',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        value: _directFleetMode,
+                        title: const Text('Phone / Offline Client Load (0% Comm.)'),
+                        onChanged: (v) => setState(() => _directFleetMode = v),
+                      ),
+                      TextField(
+                        controller: _pickup,
+                        decoration: const InputDecoration(
+                          labelText: 'Pickup',
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: _drop,
+                        decoration: const InputDecoration(
+                          labelText: 'Drop',
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: _weight,
+                              keyboardType: TextInputType.number,
+                              decoration: const InputDecoration(
+                                labelText: 'Ton',
+                                border: OutlineInputBorder(),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: TextField(
+                              controller: _km,
+                              keyboardType: TextInputType.number,
+                              decoration: const InputDecoration(
+                                labelText: 'KM',
+                                border: OutlineInputBorder(),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      FilledButton(
+                        onPressed: () {
+                          store.addLoad(
+                            pickup: _pickup.text,
+                            drop: _drop.text,
+                            vehicleType: '17ft Truck (Heavy)',
+                            isHeavy: true,
+                            isDirectFleet: _directFleetMode,
+                            material: _material,
+                            weightTon: double.tryParse(_weight.text) ?? 10,
+                            distanceKm: double.tryParse(_km.text) ?? 120,
+                          );
+                        },
+                        child: const Text('CREATE BILTY LOAD'),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+              ],
               if (widget.role == BmtRole.admin) ...[
                 BmtGlossCard(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       const Text(
-                        'Admin Master Control',
+                        'Admin Master Control (Commission Only)',
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w800,
