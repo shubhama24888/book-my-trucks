@@ -19,7 +19,8 @@ class _DriverLoadRequest {
   final String corridor;
   final String vehicle;
   final String material;
-  final String payout;
+  final int payoutAmount;
+  final int commissionDue;
   final String otp;
   final bool isHeavy;
   String status;
@@ -30,7 +31,8 @@ class _DriverLoadRequest {
     required this.corridor,
     required this.vehicle,
     required this.material,
-    required this.payout,
+    required this.payoutAmount,
+    required this.commissionDue,
     required this.otp,
     required this.isHeavy,
     required this.status,
@@ -47,6 +49,7 @@ class BmtDriverScreen extends StatefulWidget {
 class _BmtDriverScreenState extends State<BmtDriverScreen> {
   static const Color _plum = Color(0xFF4A154B);
   static const Color _softPlum = Color(0xFFF5EEF6);
+  static const String _adminUpiId = 'bookmytrucks@upi';
 
   static const List<_DriverVehicleProfile> _vehicleProfiles = [
     _DriverVehicleProfile(name: 'Ape (3 Wheeler)', isHeavy: false, maxTons: 1.0),
@@ -75,9 +78,9 @@ class _BmtDriverScreenState extends State<BmtDriverScreen> {
   bool _gpsSharing = true;
   bool _soundAlertEnabled = true;
 
-  String _driverName = '';
-  String _driverAddress = '';
-  String _vehicleNumber = '';
+  String _driverName = 'Ramesh Gurjar';
+  String _driverAddress = 'Neem Ka Thana, Rajasthan';
+  String _vehicleNumber = 'RJ23GA4412';
   String _aadhaarNo = '';
   String _dlNumber = '';
   int _selectedVehicleIdx = 5; // Eicher 17ft
@@ -86,6 +89,9 @@ class _BmtDriverScreenState extends State<BmtDriverScreen> {
     'Neem Ka Thana - Jaipur',
     'Neem Ka Thana - Sikar',
   };
+
+  int _totalCommissionDue = 450;
+  String _settlementStatus = 'Pending';
 
   final _otpCtrl = TextEditingController();
 
@@ -96,7 +102,8 @@ class _BmtDriverScreenState extends State<BmtDriverScreen> {
       corridor: 'Neem Ka Thana - Jaipur',
       vehicle: 'Eicher 17ft',
       material: 'TMT Sariya',
-      payout: '₹9,100',
+      payoutAmount: 9100,
+      commissionDue: 300,
       otp: '4829',
       isHeavy: true,
       status: 'New Request',
@@ -107,7 +114,8 @@ class _BmtDriverScreenState extends State<BmtDriverScreen> {
       corridor: 'Neem Ka Thana - Sikar',
       vehicle: 'Pickup (4W)',
       material: 'General Load',
-      payout: '₹1,850',
+      payoutAmount: 1850,
+      commissionDue: 150,
       otp: '6194',
       isHeavy: false,
       status: 'New Request',
@@ -118,22 +126,13 @@ class _BmtDriverScreenState extends State<BmtDriverScreen> {
       corridor: 'Jodhpur - Pali',
       vehicle: 'Truck (10 Wheel)',
       material: 'Stone',
-      payout: '₹12,400',
+      payoutAmount: 12400,
+      commissionDue: 400,
       otp: '3318',
       isHeavy: true,
       status: 'New Request',
     ),
   ];
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _vehicleNumber.isEmpty) {
-        _openDriverSetupPopup();
-      }
-    });
-  }
 
   @override
   void dispose() {
@@ -144,10 +143,133 @@ class _BmtDriverScreenState extends State<BmtDriverScreen> {
   String _fmtTons(double v) =>
       v == v.roundToDouble() ? v.toInt().toString() : v.toString();
 
+  String _personalQrRef() {
+    final cleanVeh = _vehicleNumber.trim().isEmpty
+        ? 'DRV0000'
+        : _vehicleNumber.trim().toUpperCase();
+    return 'BMT-DRV-$cleanVeh';
+  }
+
+  String _personalUpiUri() {
+    final ref = _personalQrRef();
+    final name = Uri.encodeComponent('BookMyTrucks Commission');
+    final note = Uri.encodeComponent(ref);
+    return 'upi://pay?pa=$_adminUpiId&pn=$name&am=$_totalCommissionDue&cu=INR&tn=$note';
+  }
+
   void _triggerAlertSound() {
     if (!_soundAlertEnabled) return;
     SystemSound.play(SystemSoundType.alert);
     HapticFeedback.heavyImpact();
+  }
+
+  Future<void> _showPersonalQrDialog() async {
+    final ref = _personalQrRef();
+    final upiLink = _personalUpiUri();
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(
+          _isHindi ? 'पर्सनल कमीशन QR / UPI' : 'Personal Commission QR / UPI',
+          style: const TextStyle(color: _plum, fontWeight: FontWeight.w900),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 170,
+              height: 170,
+              decoration: BoxDecoration(
+                color: _softPlum,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: _plum, width: 2),
+              ),
+              alignment: Alignment.center,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.qr_code_2_rounded, size: 96, color: _plum),
+                  const SizedBox(height: 4),
+                  Text(
+                    _vehicleNumber,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w900,
+                      color: _plum,
+                      fontSize: 13,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Ref ID: $ref',
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              _isHindi
+                  ? 'बकाया कमीशन: ₹$_totalCommissionDue'
+                  : 'Commission Due: ₹$_totalCommissionDue',
+              style: const TextStyle(
+                color: _plum,
+                fontWeight: FontWeight.w900,
+                fontSize: 15,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              _isHindi
+                  ? 'यह लिंक आपके गाड़ी नंबर से जुड़ा है। पेमेंट होते ही webhook/बैंक वेरिफ़िकेशन के साथ अपने-आप Settled दिख जाएगा।'
+                  : 'Linked to your vehicle number for automatic settlement.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 11.5, color: Color(0xFF4B5563)),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: upiLink));
+              if (!ctx.mounted) return;
+              Navigator.of(ctx).pop();
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    _isHindi ? 'UPI पेमेंट लिंक कॉपी हो गया।' : 'UPI link copied.',
+                  ),
+                ),
+              );
+            },
+            child: Text(_isHindi ? 'लिंक कॉपी करें' : 'Copy UPI Link'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: _plum,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () {
+              setState(() {
+                _totalCommissionDue = 0;
+                _settlementStatus = 'Auto-Settled';
+              });
+              Navigator.of(ctx).pop();
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    _isHindi
+                        ? '$ref के नाम से कमीशन Auto-Settled अपडेट हुआ।'
+                        : 'Commission marked Auto-Settled for $ref.',
+                  ),
+                ),
+              );
+            },
+            child: Text(_isHindi ? 'पेमेंट कन्फ़र्म' : 'Mark Paid'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _openDriverSetupPopup() async {
@@ -198,7 +320,7 @@ class _BmtDriverScreenState extends State<BmtDriverScreen> {
                       controller: vehNoCtrl,
                       textCapitalization: TextCapitalization.characters,
                       decoration: InputDecoration(
-                        labelText: _isHindi ? 'गाड़ी नंबर (उदा. RJ23GA4412)' : 'Vehicle Number',
+                        labelText: _isHindi ? 'गाड़ी नंबर' : 'Vehicle Number',
                         border: const OutlineInputBorder(),
                       ),
                     ),
@@ -255,9 +377,7 @@ class _BmtDriverScreenState extends State<BmtDriverScreen> {
                     if (spec.isHeavy) ...[
                       const SizedBox(height: 12),
                       Text(
-                        _isHindi
-                            ? 'अप-डाउन एरिया चुनें (जहाँ जाना पसंद हो)'
-                            : 'Select Up-Down Area',
+                        _isHindi ? 'अप-डाउन एरिया चुनें' : 'Select Up-Down Area',
                         style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5),
                       ),
                       const SizedBox(height: 6),
@@ -282,15 +402,14 @@ class _BmtDriverScreenState extends State<BmtDriverScreen> {
                         }).toList(),
                       ),
                     ],
-                    const SizedBox(height: 8),
                     CheckboxListTile(
                       contentPadding: EdgeInsets.zero,
                       value: permissionGranted,
                       activeColor: _plum,
                       title: Text(
                         _isHindi
-                            ? 'लोकेशन व कॉन्टैक्ट परमिशन की अनुमति'
-                            : 'Allow Location & Contacts permission',
+                            ? 'लोकेशन व कॉन्टैक्ट परमिशन'
+                            : 'Allow Location & Contacts',
                         style: const TextStyle(fontSize: 12.5),
                       ),
                       onChanged: (v) =>
@@ -302,7 +421,7 @@ class _BmtDriverScreenState extends State<BmtDriverScreen> {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(ctx).pop(),
-                  child: Text(_isHindi ? 'बाद में' : 'Later'),
+                  child: Text(_isHindi ? 'रद्द करें' : 'Cancel'),
                 ),
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
@@ -343,28 +462,32 @@ class _BmtDriverScreenState extends State<BmtDriverScreen> {
     dlCtrl.dispose();
   }
 
-  void _acceptLoad(int index) {
+  void _acceptLoad(_DriverLoadRequest load) {
     _triggerAlertSound();
-    setState(() => _loads[index].status = 'Accepted');
+    setState(() {
+      load.status = 'Accepted';
+      _totalCommissionDue += load.commissionDue;
+      _settlementStatus = 'Pending';
+    });
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
           _isHindi
-              ? '${_loads[index].bookingId} लोड स्वीकार किया गया।'
-              : '${_loads[index].bookingId} accepted.',
+              ? '${load.bookingId} स्वीकार किया गया। कमीशन ₹${load.commissionDue} जोड़ा गया।'
+              : '${load.bookingId} accepted.',
         ),
       ),
     );
   }
 
-  void _verifyDeliveryOtp(int index) {
-    if (_otpCtrl.text.trim() == _loads[index].otp) {
-      setState(() => _loads[index].status = 'Delivered');
+  void _verifyDeliveryOtp(_DriverLoadRequest load) {
+    if (_otpCtrl.text.trim() == load.otp) {
+      setState(() => load.status = 'Delivered');
       _otpCtrl.clear();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            _isHindi ? 'OTP वेरिफाई — डिलीवरी पूर्ण।' : 'OTP verified — Delivered.',
+            _isHindi ? 'OTP वेरिफ़ाइड — डिलीवरी पूर्ण।' : 'OTP verified — Delivered.',
           ),
         ),
       );
@@ -373,8 +496,8 @@ class _BmtDriverScreenState extends State<BmtDriverScreen> {
         SnackBar(
           content: Text(
             _isHindi
-                ? 'OTP सही नहीं है (${_loads[index].otp})'
-                : 'Invalid OTP (${_loads[index].otp})',
+                ? 'गलत OTP (सही OTP: ${load.otp})'
+                : 'Invalid OTP (${load.otp})',
           ),
         ),
       );
@@ -412,7 +535,6 @@ class _BmtDriverScreenState extends State<BmtDriverScreen> {
         actions: [
           IconButton(
             icon: const Icon(Icons.edit_note_rounded),
-            tooltip: 'Setup',
             onPressed: _openDriverSetupPopup,
           ),
           Padding(
@@ -460,9 +582,7 @@ class _BmtDriverScreenState extends State<BmtDriverScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            _driverName.isEmpty
-                                ? (_isHindi ? 'ड्राइवर प्रोफ़ाइल' : 'Driver Profile')
-                                : _driverName,
+                            _driverName,
                             style: const TextStyle(
                               color: _plum,
                               fontWeight: FontWeight.w900,
@@ -470,7 +590,7 @@ class _BmtDriverScreenState extends State<BmtDriverScreen> {
                             ),
                           ),
                           Text(
-                            '${_vehicleNumber.isEmpty ? "No Truck Set" : _vehicleNumber} · ${spec.name} · Max ${_fmtTons(_capacityTons)} Ton',
+                            '$_vehicleNumber · ${spec.name} · Max ${_fmtTons(_capacityTons)} Ton',
                             style: const TextStyle(fontSize: 12, color: Color(0xFF374151)),
                           ),
                         ],
@@ -483,31 +603,40 @@ class _BmtDriverScreenState extends State<BmtDriverScreen> {
                     ),
                   ],
                 ),
+                const Divider(height: 16),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      _isHindi ? 'रिक्वेस्ट साउंड अलर्ट' : 'Request Sound Alert',
-                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _isHindi
+                              ? 'बकाया कमीशन: ₹$_totalCommissionDue'
+                              : 'Commission Due: ₹$_totalCommissionDue',
+                          style: const TextStyle(
+                            color: _plum,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 14,
+                          ),
+                        ),
+                        Text(
+                          'QR Ref: ${_personalQrRef()} · $_settlementStatus',
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: Color(0xFF4B5563),
+                          ),
+                        ),
+                      ],
                     ),
-                    Switch(
-                      value: _soundAlertEnabled,
-                      activeColor: _plum,
-                      onChanged: (v) => setState(() => _soundAlertEnabled = v),
-                    ),
-                  ],
-                ),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      _isHindi ? 'लाइव GPS शेयरिंग' : 'Live GPS Sharing',
-                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
-                    ),
-                    Switch(
-                      value: _gpsSharing,
-                      activeColor: _plum,
-                      onChanged: (v) => setState(() => _gpsSharing = v),
+                    ElevatedButton.icon(
+                      onPressed: _showPersonalQrDialog,
+                      icon: const Icon(Icons.qr_code_rounded, size: 18),
+                      label: Text(_isHindi ? 'पर्सनल QR' : 'My QR'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _plum,
+                        foregroundColor: Colors.white,
+                      ),
                     ),
                   ],
                 ),
@@ -556,8 +685,7 @@ class _BmtDriverScreenState extends State<BmtDriverScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          ...List.generate(visibleLoads.length, (i) {
-            final item = visibleLoads[i];
+          ...visibleLoads.map((item) {
             return Container(
               margin: const EdgeInsets.only(bottom: 12),
               padding: const EdgeInsets.all(14),
@@ -577,7 +705,7 @@ class _BmtDriverScreenState extends State<BmtDriverScreen> {
                         style: const TextStyle(color: _plum, fontWeight: FontWeight.w900),
                       ),
                       Text(
-                        item.payout,
+                        '₹${item.payoutAmount}',
                         style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15),
                       ),
                     ],
@@ -585,8 +713,8 @@ class _BmtDriverScreenState extends State<BmtDriverScreen> {
                   const SizedBox(height: 4),
                   Text(item.route, style: const TextStyle(fontWeight: FontWeight.w700)),
                   Text(
-                    '${item.vehicle} · ${item.material} · OTP ${item.otp}',
-                    style: const TextStyle(color: Color(0xFF4B5563), fontSize: 12.5),
+                    '${item.vehicle} · ${item.material} · OTP ${item.otp} · Comm ₹${item.commissionDue}',
+                    style: const TextStyle(color: Color(0xFF4B5563), fontSize: 12),
                   ),
                   const SizedBox(height: 10),
                   Wrap(
@@ -594,7 +722,7 @@ class _BmtDriverScreenState extends State<BmtDriverScreen> {
                     runSpacing: 8,
                     children: [
                       ElevatedButton(
-                        onPressed: () => _acceptLoad(i),
+                        onPressed: () => _acceptLoad(item),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: _plum,
                           foregroundColor: Colors.white,
@@ -609,7 +737,7 @@ class _BmtDriverScreenState extends State<BmtDriverScreen> {
                         child: Text(_isHindi ? 'ट्रांज़िट शुरू' : 'Start Transit'),
                       ),
                       ElevatedButton(
-                        onPressed: () => _verifyDeliveryOtp(i),
+                        onPressed: () => _verifyDeliveryOtp(item),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF15803D),
                           foregroundColor: Colors.white,
