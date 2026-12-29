@@ -1,4 +1,5 @@
-import 'dart:math' as math;
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -45,6 +46,13 @@ class _LiveTruckMarker {
   });
 }
 
+class _CityPreset {
+  final String name;
+  final LatLng point;
+
+  const _CityPreset(this.name, this.point);
+}
+
 class BmtMapDashboardScreen extends StatefulWidget {
   final String roleTitle;
   final String profileLabel;
@@ -63,14 +71,25 @@ class _BmtMapDashboardScreenState extends State<BmtMapDashboardScreen> {
   static const Color _plum = Color(0xFF4A154B);
   static const Color _softPlum = Color(0xFFF5EEF6);
 
-  static const LatLng _neemKaThana = LatLng(27.7347, 75.7850);
-  static const LatLng _jaipur = LatLng(26.9124, 75.7873);
+  static const List<_CityPreset> _cities = [
+    _CityPreset('Neem Ka Thana', LatLng(27.7347, 75.7850)),
+    _CityPreset('Jaipur', LatLng(26.9124, 75.7873)),
+    _CityPreset('Kotputli', LatLng(27.7036, 76.1992)),
+    _CityPreset('Sikar', LatLng(27.6094, 75.1398)),
+    _CityPreset('Delhi', LatLng(28.6139, 77.2090)),
+    _CityPreset('Gurugram', LatLng(28.4595, 77.0266)),
+  ];
 
   final MapController _mapController = MapController();
   double _currentZoom = 8.4;
   bool _isHindi = true;
-  bool _voyagerStyle = true;
+  int _tileMode = 0; // 0 = Road (Voyager), 1 = Lite, 2 = OSM
+  bool _loadingRoute = false;
   _LiveTruckMarker? _selectedTruck;
+
+  LatLng _pickupPoint = const LatLng(27.7347, 75.7850);
+  LatLng _dropPoint = const LatLng(26.9124, 75.7873);
+  List<LatLng> _routePoints = const [];
 
   final _pickupCtrl = TextEditingController(text: 'Neem Ka Thana');
   final _dropCtrl = TextEditingController(text: 'Jaipur');
@@ -175,11 +194,28 @@ class _BmtMapDashboardScreenState extends State<BmtMapDashboardScreen> {
     ),
   ];
 
-  List<LatLng> _buildCurvedRoute(LatLng start, LatLng end) {
+  @override
+  void initState() {
+    super.initState();
+    _routePoints = _buildCurvedFallback(_pickupPoint, _dropPoint);
+    _fetchRoadRoute();
+  }
+
+  @override
+  void dispose() {
+    _pickupCtrl.dispose();
+    _dropCtrl.dispose();
+    _multiDropCtrl.dispose();
+    _tonCtrl.dispose();
+    _kmCtrl.dispose();
+    super.dispose();
+  }
+
+  List<LatLng> _buildCurvedFallback(LatLng start, LatLng end) {
     const int segments = 28;
     final List<LatLng> pts = [];
     final midLat = (start.latitude + end.latitude) / 2;
-    final midLng = (start.longitude + end.longitude) / 2 + 0.14;
+    final midLng = (start.longitude + end.longitude) / 2 + 0.12;
     for (int i = 0; i <= segments; i++) {
       final t = i / segments;
       final inv = 1 - t;
@@ -194,14 +230,64 @@ class _BmtMapDashboardScreenState extends State<BmtMapDashboardScreen> {
     return pts;
   }
 
-  @override
-  void dispose() {
-    _pickupCtrl.dispose();
-    _dropCtrl.dispose();
-    _multiDropCtrl.dispose();
-    _tonCtrl.dispose();
-    _kmCtrl.dispose();
-    super.dispose();
+  Future<void> _fetchRoadRoute() async {
+    setState(() => _loadingRoute = true);
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 6);
+    try {
+      final uri = Uri.parse(
+        'https://router.project-osrm.org/route/v1/driving/'
+        '${_pickupPoint.longitude},${_pickupPoint.latitude};'
+        '${_dropPoint.longitude},${_dropPoint.latitude}'
+        '?overview=full&geometries=geojson',
+      );
+      final req = await client.getUrl(uri);
+      final res = await req.close();
+      if (res.statusCode == 200) {
+        final raw = await res.transform(utf8.decoder).join();
+        final data = jsonDecode(raw) as Map<String, dynamic>;
+        final routes = data['routes'] as List<dynamic>?;
+        if (routes != null && routes.isNotEmpty) {
+          final first = routes.first as Map<String, dynamic>;
+          final distMeters = (first['distance'] as num?)?.toDouble() ?? 120000;
+          final geom = first['geometry'] as Map<String, dynamic>;
+          final coords = geom['coordinates'] as List<dynamic>;
+          final parsed = coords
+              .map((c) => LatLng((c[1] as num).toDouble(), (c[0] as num).toDouble()))
+              .toList();
+          if (mounted && parsed.isNotEmpty) {
+            setState(() {
+              _routePoints = parsed;
+              _kmCtrl.text = (distMeters / 1000).round().clamp(1, 3000).toString();
+            });
+            _fitRouteBounds();
+            return;
+          }
+        }
+      }
+    } catch (_) {
+      // Fallback curve remains active if offline or router is busy
+    } finally {
+      client.close();
+      if (mounted) setState(() => _loadingRoute = false);
+    }
+
+    if (mounted) {
+      setState(() => _routePoints = _buildCurvedFallback(_pickupPoint, _dropPoint));
+      _fitRouteBounds();
+    }
+  }
+
+  void _selectCityPreset(_CityPreset city, {required bool isPickup}) {
+    setState(() {
+      if (isPickup) {
+        _pickupCtrl.text = city.name;
+        _pickupPoint = city.point;
+      } else {
+        _dropCtrl.text = city.name;
+        _dropPoint = city.point;
+      }
+    });
+    _fetchRoadRoute();
   }
 
   int _estimatedFare() {
@@ -213,21 +299,41 @@ class _BmtMapDashboardScreenState extends State<BmtMapDashboardScreen> {
   }
 
   void _zoomBy(double delta) {
-    _currentZoom = (_currentZoom + delta).clamp(5.0, 16.0);
+    _currentZoom = (_currentZoom + delta).clamp(5.0, 17.0);
     _mapController.move(_mapController.camera.center, _currentZoom);
   }
 
   void _fitRouteBounds() {
-    final bounds = LatLngBounds.fromPoints(const [
-      LatLng(27.78, 75.56),
-      LatLng(26.86, 76.02),
-    ]);
+    final pts = _routePoints.isEmpty ? [_pickupPoint, _dropPoint] : _routePoints;
+    final bounds = LatLngBounds.fromPoints(pts);
     _mapController.fitCamera(
       CameraFit.bounds(
         bounds: bounds,
-        padding: const EdgeInsets.fromLTRB(32, 110, 64, 340),
+        padding: const EdgeInsets.fromLTRB(36, 118, 66, 330),
       ),
     );
+  }
+
+  String _tileUrl() {
+    switch (_tileMode) {
+      case 1:
+        return 'https://a.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png';
+      case 2:
+        return 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+      default:
+        return 'https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png';
+    }
+  }
+
+  String _tileLabel() {
+    switch (_tileMode) {
+      case 1:
+        return 'Lite';
+      case 2:
+        return 'OSM';
+      default:
+        return 'Road';
+    }
   }
 
   void _bookLoad() {
@@ -272,9 +378,6 @@ class _BmtMapDashboardScreenState extends State<BmtMapDashboardScreen> {
 
     final selectedVehicle = _vehicles[_selectedVehicleIndex];
     final fare = _estimatedFare();
-    final tileUrl = _voyagerStyle
-        ? 'https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png'
-        : 'https://a.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png';
 
     return Scaffold(
       backgroundColor: const Color(0xFFEAF0F6),
@@ -293,19 +396,19 @@ class _BmtMapDashboardScreenState extends State<BmtMapDashboardScreen> {
               ),
               children: [
                 TileLayer(
-                  urlTemplate: tileUrl,
+                  urlTemplate: _tileUrl(),
                   userAgentPackageName: 'com.bookmytrucks.app.customer',
                   fallbackUrl: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                 ),
                 PolylineLayer(
                   polylines: [
                     Polyline(
-                      points: _buildCurvedRoute(_neemKaThana, _jaipur),
+                      points: _routePoints,
                       strokeWidth: 10,
                       color: _plum.withValues(alpha: 0.18),
                     ),
                     Polyline(
-                      points: _buildCurvedRoute(_neemKaThana, _jaipur),
+                      points: _routePoints,
                       strokeWidth: 5,
                       color: _plum,
                     ),
@@ -314,21 +417,23 @@ class _BmtMapDashboardScreenState extends State<BmtMapDashboardScreen> {
                 MarkerLayer(
                   markers: [
                     Marker(
-                      point: _neemKaThana,
-                      width: 126,
+                      point: _pickupPoint,
+                      width: 132,
                       height: 44,
-                      child: const _CityPin(
-                        label: 'Neem Ka Thana',
+                      child: _CityPin(
+                        label: _pickupCtrl.text.isEmpty
+                            ? 'Neem Ka Thana'
+                            : _pickupCtrl.text,
                         color: _plum,
                       ),
                     ),
                     Marker(
-                      point: _jaipur,
-                      width: 98,
+                      point: _dropPoint,
+                      width: 110,
                       height: 44,
-                      child: const _CityPin(
-                        label: 'Jaipur',
-                        color: Color(0xFFDC2626),
+                      child: _CityPin(
+                        label: _dropCtrl.text.isEmpty ? 'Jaipur' : _dropCtrl.text,
+                        color: const Color(0xFFDC2626),
                       ),
                     ),
                     ..._liveTrucks.map(
@@ -457,8 +562,8 @@ class _BmtMapDashboardScreenState extends State<BmtMapDashboardScreen> {
                               Container(
                                 width: 6,
                                 height: 6,
-                                decoration: const BoxDecoration(
-                                  color: Colors.green,
+                                decoration: BoxDecoration(
+                                  color: _loadingRoute ? Colors.orange : Colors.green,
                                   shape: BoxShape.circle,
                                 ),
                               ),
@@ -478,7 +583,7 @@ class _BmtMapDashboardScreenState extends State<BmtMapDashboardScreen> {
                       ),
                     ),
                     InkWell(
-                      onTap: () => setState(() => _voyagerStyle = !_voyagerStyle),
+                      onTap: () => setState(() => _tileMode = (_tileMode + 1) % 3),
                       borderRadius: BorderRadius.circular(10),
                       child: Container(
                         padding: const EdgeInsets.symmetric(
@@ -491,7 +596,7 @@ class _BmtMapDashboardScreenState extends State<BmtMapDashboardScreen> {
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Text(
-                          _voyagerStyle ? 'Road' : 'Lite',
+                          _tileLabel(),
                           style: const TextStyle(
                             color: Color(0xFF111827),
                             fontWeight: FontWeight.w800,
@@ -726,7 +831,27 @@ class _BmtMapDashboardScreenState extends State<BmtMapDashboardScreen> {
                       },
                     ),
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    height: 32,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: _cities.length,
+                      separatorBuilder: (_, __) => const SizedBox(width: 6),
+                      itemBuilder: (context, idx) {
+                        final city = _cities[idx];
+                        return ActionChip(
+                          label: Text(
+                            city.name,
+                            style: const TextStyle(fontSize: 11.5),
+                          ),
+                          onPressed: () =>
+                              _selectCityPreset(city, isPickup: idx == 0),
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 10),
                   Row(
                     children: [
                       Expanded(
@@ -936,99 +1061,3 @@ class _CityPin extends StatelessWidget {
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: color, width: 1.5),
         boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 4)],
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.location_on, size: 13, color: color),
-          const SizedBox(width: 3),
-          Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w800,
-                color: Color(0xFF111827),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _MapCircleBtn extends StatelessWidget {
-  final IconData icon;
-  final VoidCallback onTap;
-
-  const _MapCircleBtn({required this.icon, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white,
-      shape: const CircleBorder(),
-      elevation: 3,
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: onTap,
-        child: SizedBox(
-          width: 40,
-          height: 40,
-          child: Icon(icon, color: const Color(0xFF4A154B), size: 20),
-        ),
-      ),
-    );
-  }
-}
-
-class _CompactField extends StatelessWidget {
-  final TextEditingController controller;
-  final String label;
-  final IconData? icon;
-  final Color? iconColor;
-  final TextInputType? keyboardType;
-  final bool compactText;
-  final ValueChanged<String>? onChanged;
-
-  const _CompactField({
-    required this.controller,
-    required this.label,
-    this.icon,
-    this.iconColor,
-    this.keyboardType,
-    this.compactText = false,
-    this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return TextField(
-      controller: controller,
-      keyboardType: keyboardType,
-      onChanged: onChanged,
-      style: TextStyle(fontSize: compactText ? 12.5 : 14),
-      decoration: InputDecoration(
-        labelText: label,
-        isDense: true,
-        prefixIcon: icon == null
-            ? null
-            : Padding(
-                padding: const EdgeInsets.only(left: 6, right: 2),
-                child: Icon(icon, color: iconColor, size: 16),
-              ),
-        prefixIconConstraints: icon == null
-            ? null
-            : const BoxConstraints(minWidth: 26, minHeight: 26),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 8,
-          vertical: 12,
-        ),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-    );
-  }
-}
