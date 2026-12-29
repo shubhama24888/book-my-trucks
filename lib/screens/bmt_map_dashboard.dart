@@ -704,6 +704,8 @@ class _BmtMapDashboardScreenState extends State<BmtMapDashboardScreen> {
           drop: drop,
           multiDrop: multiDrops,
           vehicleName: _isHindi ? v.nameHi : v.nameEn,
+          isHeavy: v.isHeavy,
+          isPreBook: preBook,
           routeLabel: routeFlow,
           material: materialLabel,
           tons: '${_weightCtrl.text.trim()} $_weightUnit',
