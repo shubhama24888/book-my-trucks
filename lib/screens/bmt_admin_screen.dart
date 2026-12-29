@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'bmt_live_tracking_panel.dart';
+
 class _TransitTripRow {
   final String tripId;
   final String vehicle;
@@ -391,7 +393,10 @@ class _BmtAdminScreenState extends State<BmtAdminScreen> {
     amtCtrl.dispose();
   }
 
-  Widget _buildSidebarContent(List<String> navLabels, {required bool closeDrawer}) {
+  Widget _buildSidebarContent(
+    List<String> navLabels, {
+    required bool closeDrawer,
+  }) {
     return ListView(
       padding: const EdgeInsets.symmetric(vertical: 8),
       children: [
@@ -460,8 +465,17 @@ class _BmtAdminScreenState extends State<BmtAdminScreen> {
                 fontSize: 13.5,
               ),
             ),
-            trailing: index == 1 || index == 2 || index == 3 || index == 4 || index == 6 || index == 12
-                ? const Icon(Icons.chevron_right, size: 16, color: Color(0xFF9CA3AF))
+            trailing: index == 1 ||
+                    index == 2 ||
+                    index == 3 ||
+                    index == 4 ||
+                    index == 6 ||
+                    index == 12
+                ? const Icon(
+                    Icons.chevron_right,
+                    size: 16,
+                    color: Color(0xFF9CA3AF),
+                  )
                 : null,
             onTap: () {
               setState(() => _navIndex = index);
@@ -625,6 +639,8 @@ class _BmtAdminScreenState extends State<BmtAdminScreen> {
                       ),
                     ],
                     const SizedBox(height: 14),
+                    BmtLiveTrackingPanel(isHindi: _isHindi),
+                    const SizedBox(height: 14),
                     _buildAutoQrFeedCard(),
                     const SizedBox(height: 14),
                     _buildGiftVoucherCard(),
@@ -671,12 +687,14 @@ class _BmtAdminScreenState extends State<BmtAdminScreen> {
     if (isWide) {
       return Row(
         children: cards
-            .map((c) => Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 5),
-                    child: c,
-                  ),
-                ))
+            .map(
+              (c) => Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 5),
+                  child: c,
+                ),
+              ),
+            )
             .toList(),
       );
     }
@@ -708,8 +726,8 @@ class _BmtAdminScreenState extends State<BmtAdminScreen> {
             children: [
               Text(
                 _isHindi
-                    ? 'प्रॉफिट मार्जिन व रेवेन्यू ऑडिट'
-                    : 'Profit Margin & Revenue Audit',
+                    ? 'प्रॉफिट मार्जिन व कमीशन ऑडिट (केवल बिल्टी मान्य)'
+                    : 'Profit Margin & Commission Audit (Bilty Only)',
                 style: const TextStyle(
                   fontWeight: FontWeight.w800,
                   fontSize: 15,
