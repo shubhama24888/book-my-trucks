@@ -9,7 +9,9 @@ class _TransitTripRow {
   final String trackingId;
   final String createdAt;
   final String route;
+  final String source; // 'Customer App' | 'Direct Fleet'
   final int fare;
+  final int commission;
 
   const _TransitTripRow({
     required this.tripId,
@@ -19,7 +21,9 @@ class _TransitTripRow {
     required this.trackingId,
     required this.createdAt,
     required this.route,
+    required this.source,
     required this.fare,
+    required this.commission,
   });
 }
 
@@ -27,6 +31,7 @@ class _PartnerKycRow {
   final String name;
   final String role;
   final String city;
+  final String vehicleNo;
   bool verified;
   bool blocked;
 
@@ -34,8 +39,43 @@ class _PartnerKycRow {
     required this.name,
     required this.role,
     required this.city,
+    required this.vehicleNo,
     required this.verified,
     required this.blocked,
+  });
+}
+
+class _GiftVoucherRow {
+  final String code;
+  final String title;
+  final int amount;
+  final String audience;
+  bool active;
+
+  _GiftVoucherRow({
+    required this.code,
+    required this.title,
+    required this.amount,
+    required this.audience,
+    this.active = true,
+  });
+}
+
+class _QrDepositRow {
+  final String refId;
+  final String vehicleNo;
+  final String partyName;
+  final String source;
+  final int amount;
+  final String status;
+
+  const _QrDepositRow({
+    required this.refId,
+    required this.vehicleNo,
+    required this.partyName,
+    required this.source,
+    required this.amount,
+    required this.status,
   });
 }
 
@@ -54,8 +94,12 @@ class _BmtAdminScreenState extends State<BmtAdminScreen> {
 
   bool _isHindi = true;
   int _navIndex = 0;
-  double _marginRate = 0.14; // 14% platform profit margin
+  double _marginRate = 0.14;
   String _searchQuery = '';
+  int _pageIndex = 0;
+  static const int _rowsPerPage = 2;
+
+  final TextEditingController _searchCtrl = TextEditingController();
 
   final List<String> _navItemsEn = const [
     'Dashboard',
@@ -69,7 +113,7 @@ class _BmtAdminScreenState extends State<BmtAdminScreen> {
     'Maintenance List',
     'Fuel List',
     'Customers',
-    'Profit & Margin',
+    'Activity Logs',
     'Reports',
   ];
 
@@ -85,7 +129,7 @@ class _BmtAdminScreenState extends State<BmtAdminScreen> {
     'मेंटेनेंस सूची',
     'ईंधन सूची',
     'ग्राहक',
-    'प्रॉफिट मार्जिन',
+    'एक्टिविटी लॉग्स',
     'रिपोर्ट्स',
   ];
 
@@ -101,40 +145,58 @@ class _BmtAdminScreenState extends State<BmtAdminScreen> {
     Icons.settings_rounded,
     Icons.local_gas_station_rounded,
     Icons.support_agent_rounded,
-    Icons.trending_up_rounded,
+    Icons.receipt_long_rounded,
     Icons.pie_chart_rounded,
   ];
 
   final List<_TransitTripRow> _trips = const [
     _TransitTripRow(
       tripId: 'TR0138',
-      vehicle: 'RJ23GA4412 (17ft)',
+      vehicle: 'RJ23GA4412 (Eicher 17ft)',
       driver: 'Ramesh Gurjar',
       phone: '98290XXXXX',
       trackingId: '31892900',
       createdAt: '29/12/2026 09:23:28',
       route: 'Neem Ka Thana -> Jaipur',
+      source: 'Customer App',
       fare: 10480,
+      commission: 450,
     ),
     _TransitTripRow(
       tripId: 'TR0139',
-      vehicle: 'RJ14GC8891 (22ft)',
+      vehicle: 'RJ14GC8891 (Truck 10W)',
       driver: 'Suresh Yadav',
       phone: '98281XXXXX',
       trackingId: '31892941',
       createdAt: '29/12/2026 10:05:12',
       route: 'Kotputli -> Delhi',
+      source: 'Direct Fleet',
       fare: 18600,
+      commission: 0,
     ),
     _TransitTripRow(
       tripId: 'TR0140',
-      vehicle: 'RJ23GB1120 (3W)',
+      vehicle: 'RJ23GB1120 (Ape 3W)',
       driver: 'Vikram Jat',
       phone: '97840XXXXX',
       trackingId: '31892988',
       createdAt: '29/12/2026 10:18:45',
       route: 'Neem Ka Thana -> Sikar',
+      source: 'Customer App',
       fare: 2150,
+      commission: 150,
+    ),
+    _TransitTripRow(
+      tripId: 'TR0141',
+      vehicle: 'RJ23GE9021 (Eicher 19ft)',
+      driver: 'Mahesh Sharma',
+      phone: '98294XXXXX',
+      trackingId: '31893012',
+      createdAt: '29/12/2026 11:02:19',
+      route: 'Jaipur -> Delhi NCR',
+      source: 'Customer App',
+      fare: 14200,
+      commission: 600,
     ),
   ];
 
@@ -143,6 +205,7 @@ class _BmtAdminScreenState extends State<BmtAdminScreen> {
       name: 'Mangala Steel Trade',
       role: 'Customer',
       city: 'Neem Ka Thana',
+      vehicleNo: '-',
       verified: true,
       blocked: false,
     ),
@@ -150,6 +213,7 @@ class _BmtAdminScreenState extends State<BmtAdminScreen> {
       name: 'Ramesh Gurjar',
       role: 'Driver',
       city: 'Jaipur',
+      vehicleNo: 'RJ23GA4412',
       verified: true,
       blocked: false,
     ),
@@ -157,6 +221,7 @@ class _BmtAdminScreenState extends State<BmtAdminScreen> {
       name: 'Shekhawati Fleet Co.',
       role: 'Transporter',
       city: 'Kotputli',
+      vehicleNo: 'RJ23GE9021',
       verified: false,
       blocked: false,
     ),
@@ -164,10 +229,59 @@ class _BmtAdminScreenState extends State<BmtAdminScreen> {
       name: 'Aravali Cargo Movers',
       role: 'Transporter',
       city: 'Sikar',
+      vehicleNo: 'RJ14GC8891',
       verified: false,
       blocked: false,
     ),
   ];
+
+  final List<_QrDepositRow> _qrDeposits = const [
+    _QrDepositRow(
+      refId: 'BMT-DRV-RJ23GA4412',
+      vehicleNo: 'RJ23GA4412',
+      partyName: 'Ramesh Gurjar (Driver)',
+      source: 'Customer App',
+      amount: 450,
+      status: 'Auto-Settled',
+    ),
+    _QrDepositRow(
+      refId: 'BMT-TRP-RJ23GE9021',
+      vehicleNo: 'RJ23GE9021',
+      partyName: 'Shekhawati Fleet Co.',
+      source: 'Customer App',
+      amount: 600,
+      status: 'Auto-Settled',
+    ),
+    _QrDepositRow(
+      refId: 'DIR-TR0139',
+      vehicleNo: 'RJ14GC8891',
+      partyName: 'Shekhawati Fleet Co.',
+      source: 'Direct Fleet',
+      amount: 0,
+      status: 'No Commission',
+    ),
+  ];
+
+  final List<_GiftVoucherRow> _vouchers = [
+    _GiftVoucherRow(
+      code: 'BMT100',
+      title: 'First Load Discount',
+      amount: 100,
+      audience: 'Customer',
+    ),
+    _GiftVoucherRow(
+      code: 'DRIVER50',
+      title: 'Zero Cancel Bonus',
+      amount: 50,
+      audience: 'Driver',
+    ),
+  ];
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
 
   int get _grossFreight =>
       _trips.fold<int>(0, (sum, t) => sum + t.fare) + 117270;
@@ -175,6 +289,189 @@ class _BmtAdminScreenState extends State<BmtAdminScreen> {
   int get _profitAmount => (_grossFreight * _marginRate).round();
 
   int get _payoutAmount => _grossFreight - _profitAmount;
+
+  int get _customerAppCommissionTotal => _trips
+      .where((t) => t.source == 'Customer App')
+      .fold<int>(0, (sum, t) => sum + t.commission);
+
+  Future<void> _openCreateVoucherDialog() async {
+    final codeCtrl = TextEditingController();
+    final titleCtrl = TextEditingController();
+    final amtCtrl = TextEditingController(text: '100');
+    String audience = 'Customer';
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text(
+            _isHindi ? 'नया गिफ़्ट वाउचर बनाएँ' : 'Create Gift Voucher',
+            style: const TextStyle(color: _plum, fontWeight: FontWeight.w900),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: codeCtrl,
+                textCapitalization: TextCapitalization.characters,
+                decoration: InputDecoration(
+                  labelText: _isHindi ? 'कोड (उदा. BMT200)' : 'Code',
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: titleCtrl,
+                decoration: InputDecoration(
+                  labelText: _isHindi ? 'विवरण' : 'Title',
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: amtCtrl,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: _isHindi ? 'राशि (₹)' : 'Amount (₹)',
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(
+                value: audience,
+                decoration: InputDecoration(
+                  labelText: _isHindi ? 'किसके लिए' : 'Audience',
+                  border: const OutlineInputBorder(),
+                ),
+                items: const ['Customer', 'Driver', 'Transporter']
+                    .map((a) => DropdownMenuItem(value: a, child: Text(a)))
+                    .toList(),
+                onChanged: (v) {
+                  if (v != null) setDialogState(() => audience = v);
+                },
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: Text(_isHindi ? 'रद्द करें' : 'Cancel'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _headerBlue,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () {
+                if (codeCtrl.text.trim().isEmpty) return;
+                setState(() {
+                  _vouchers.insert(
+                    0,
+                    _GiftVoucherRow(
+                      code: codeCtrl.text.trim().toUpperCase(),
+                      title: titleCtrl.text.trim().isEmpty
+                          ? 'Promo Voucher'
+                          : titleCtrl.text.trim(),
+                      amount: int.tryParse(amtCtrl.text.trim()) ?? 100,
+                      audience: audience,
+                    ),
+                  );
+                });
+                Navigator.of(ctx).pop();
+              },
+              child: Text(_isHindi ? 'सेव करें' : 'Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    codeCtrl.dispose();
+    titleCtrl.dispose();
+    amtCtrl.dispose();
+  }
+
+  Widget _buildSidebarContent(List<String> navLabels, {required bool closeDrawer}) {
+    return ListView(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: _plum,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                alignment: Alignment.center,
+                child: const Text(
+                  'BMT',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'BookMyTrucks',
+                    style: TextStyle(
+                      color: _headerBlue,
+                      fontWeight: FontWeight.w900,
+                      fontSize: 16,
+                    ),
+                  ),
+                  Text(
+                    _isHindi ? 'एडमिन पैनल' : 'Admin Panel',
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: Color(0xFF6B7280),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const Divider(height: 1),
+        ...List.generate(navLabels.length, (index) {
+          final active = index == _navIndex;
+          return ListTile(
+            dense: true,
+            selected: active,
+            selectedTileColor: const Color(0xFFEAF2FC),
+            leading: Icon(
+              _navIcons[index],
+              color: active ? _headerBlue : const Color(0xFF4B5563),
+              size: 19,
+            ),
+            title: Text(
+              navLabels[index],
+              style: TextStyle(
+                color: active ? _headerBlue : const Color(0xFF1F2937),
+                fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+                fontSize: 13.5,
+              ),
+            ),
+            trailing: index == 1 || index == 2 || index == 3 || index == 4 || index == 6 || index == 12
+                ? const Icon(Icons.chevron_right, size: 16, color: Color(0xFF9CA3AF))
+                : null,
+            onTap: () {
+              setState(() => _navIndex = index);
+              if (closeDrawer) Navigator.of(context).pop();
+            },
+          );
+        }),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -195,179 +492,151 @@ class _BmtAdminScreenState extends State<BmtAdminScreen> {
           t.vehicle.toLowerCase().contains(q) ||
           t.driver.toLowerCase().contains(q) ||
           t.trackingId.toLowerCase().contains(q) ||
-          t.route.toLowerCase().contains(q);
+          t.route.toLowerCase().contains(q) ||
+          t.source.toLowerCase().contains(q);
     }).toList();
 
-    return Scaffold(
-      backgroundColor: _bgGrey,
-      drawer: Drawer(
-        backgroundColor: Colors.white,
-        child: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+    final totalPages =
+        (filteredTrips.length / _rowsPerPage).ceil().clamp(1, 999);
+    final safePage = _pageIndex.clamp(0, totalPages - 1);
+    final pageTrips = filteredTrips
+        .skip(safePage * _rowsPerPage)
+        .take(_rowsPerPage)
+        .toList();
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final showPermanentSidebar = constraints.maxWidth >= 1000;
+        final isWide = constraints.maxWidth >= 900;
+
+        return Scaffold(
+          backgroundColor: _bgGrey,
+          drawer: showPermanentSidebar
+              ? null
+              : Drawer(
+                  backgroundColor: Colors.white,
+                  child: SafeArea(
+                    child: _buildSidebarContent(navLabels, closeDrawer: true),
+                  ),
+                ),
+          appBar: AppBar(
+            backgroundColor: _headerBlue,
+            foregroundColor: Colors.white,
+            elevation: 0,
+            automaticallyImplyLeading: !showPermanentSidebar,
+            title: Text(
+              navLabels[_navIndex],
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => setState(() => _isHindi = !_isHindi),
+                child: Text(
+                  _isHindi ? 'हि / EN' : 'EN / हि',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              const Padding(
+                padding: EdgeInsets.only(right: 14),
                 child: Row(
                   children: [
-                    Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        color: _plum,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      alignment: Alignment.center,
-                      child: const Text(
-                        'BMT',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w900,
-                          fontSize: 12,
-                        ),
-                      ),
+                    Text(
+                      'admin',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                     ),
-                    const SizedBox(width: 10),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'BookMyTrucks',
-                          style: TextStyle(
-                            color: _headerBlue,
-                            fontWeight: FontWeight.w900,
-                            fontSize: 16,
-                          ),
-                        ),
-                        Text(
-                          _isHindi ? 'एडमिन कंट्रोल पैनल' : 'Admin Control Panel',
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            color: Color(0xFF6B7280),
-                          ),
-                        ),
-                      ],
+                    SizedBox(width: 6),
+                    CircleAvatar(
+                      radius: 14,
+                      backgroundColor: Colors.white24,
+                      child: Icon(Icons.person, color: Colors.white, size: 16),
                     ),
                   ],
                 ),
               ),
-              const Divider(height: 1),
-              ...List.generate(navLabels.length, (index) {
-                final active = index == _navIndex;
-                return ListTile(
-                  dense: true,
-                  selected: active,
-                  selectedTileColor: const Color(0xFFEAF2FC),
-                  leading: Icon(
-                    _navIcons[index],
-                    color: active ? _headerBlue : const Color(0xFF4B5563),
-                    size: 20,
-                  ),
-                  title: Text(
-                    navLabels[index],
-                    style: TextStyle(
-                      color: active ? _headerBlue : const Color(0xFF1F2937),
-                      fontWeight: active ? FontWeight.w800 : FontWeight.w600,
-                      fontSize: 13.5,
-                    ),
-                  ),
-                  onTap: () {
-                    setState(() => _navIndex = index);
-                    Navigator.of(context).pop();
-                  },
-                );
-              }),
             ],
           ),
-        ),
-      ),
-      appBar: AppBar(
-        backgroundColor: _headerBlue,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        title: Text(
-          navLabels[_navIndex],
-          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => setState(() => _isHindi = !_isHindi),
-            child: Text(
-              _isHindi ? 'हि / EN' : 'EN / हि',
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
-          const Padding(
-            padding: EdgeInsets.only(right: 12),
-            child: Row(
-              children: [
-                Text(
-                  'admin',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                ),
-                SizedBox(width: 6),
-                CircleAvatar(
-                  radius: 14,
-                  backgroundColor: Colors.white24,
-                  child: Icon(Icons.person, color: Colors.white, size: 16),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final isWide = constraints.maxWidth >= 900;
-          return ListView(
-            padding: const EdgeInsets.all(14),
+          body: Row(
             children: [
-              _buildTopKpiGrid(isWide),
-              const SizedBox(height: 14),
-              _buildFinanceMarginCard(),
-              const SizedBox(height: 14),
-              if (isWide)
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              if (showPermanentSidebar)
+                Container(
+                  width: 230,
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    border: Border(
+                      right: BorderSide(color: Color(0xFFE5E7EB)),
+                    ),
+                  ),
+                  child: _buildSidebarContent(navLabels, closeDrawer: false),
+                ),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.all(14),
                   children: [
-                    Expanded(child: _buildVehicleDetailsCard()),
-                    const SizedBox(width: 12),
-                    Expanded(child: _buildDriversDetailsCard()),
-                    const SizedBox(width: 12),
-                    Expanded(child: _buildRightSummaryStack()),
+                    _buildTopKpiGrid(isWide),
+                    const SizedBox(height: 14),
+                    _buildFinanceMarginCard(),
+                    const SizedBox(height: 14),
+                    if (isWide)
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(child: _buildVehicleDetailsCard()),
+                          const SizedBox(width: 12),
+                          Expanded(child: _buildDriversDetailsCard()),
+                          const SizedBox(width: 12),
+                          Expanded(flex: 2, child: _buildRightSummaryStack()),
+                        ],
+                      )
+                    else ...[
+                      _buildVehicleDetailsCard(),
+                      const SizedBox(height: 12),
+                      _buildDriversDetailsCard(),
+                      const SizedBox(height: 12),
+                      _buildRightSummaryStack(),
+                    ],
+                    const SizedBox(height: 14),
+                    if (isWide)
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SizedBox(width: 300, child: _buildTripDetailsCard()),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: _buildInTransitTableCard(
+                              pageTrips,
+                              totalCount: filteredTrips.length,
+                              safePage: safePage,
+                              totalPages: totalPages,
+                            ),
+                          ),
+                        ],
+                      )
+                    else ...[
+                      _buildTripDetailsCard(),
+                      const SizedBox(height: 12),
+                      _buildInTransitTableCard(
+                        pageTrips,
+                        totalCount: filteredTrips.length,
+                        safePage: safePage,
+                        totalPages: totalPages,
+                      ),
+                    ],
+                    const SizedBox(height: 14),
+                    _buildAutoQrFeedCard(),
+                    const SizedBox(height: 14),
+                    _buildGiftVoucherCard(),
+                    const SizedBox(height: 14),
+                    _buildKycControlCard(),
                   ],
-                )
-              else ...[
-                _buildVehicleDetailsCard(),
-                const SizedBox(height: 12),
-                _buildDriversDetailsCard(),
-                const SizedBox(height: 12),
-                _buildRightSummaryStack(),
-              ],
-              const SizedBox(height: 14),
-              if (isWide)
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SizedBox(width: 320, child: _buildTripDetailsCard()),
-                    const SizedBox(width: 12),
-                    Expanded(child: _buildInTransitTableCard(filteredTrips)),
-                  ],
-                )
-              else ...[
-                _buildTripDetailsCard(),
-                const SizedBox(height: 12),
-                _buildInTransitTableCard(filteredTrips),
-              ],
-              const SizedBox(height: 14),
-              _buildKycControlCard(),
+                ),
+              ),
             ],
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 
@@ -470,15 +739,23 @@ class _BmtAdminScreenState extends State<BmtAdminScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: _MiniMoneyBox(
-                  label: _isHindi ? 'नेट प्रॉफिट' : 'Net Profit',
-                  value: '₹$_profitAmount',
+                  label: _isHindi ? 'कमीशन (App Loads)' : 'App Commission',
+                  value: '₹$_customerAppCommissionTotal',
                   color: const Color(0xFF16A34A),
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: _MiniMoneyBox(
-                  label: _isHindi ? 'ड्राइवर/फ़्लीट पेआउट' : 'Fleet Payout',
+                  label: _isHindi ? 'नेट प्रॉफिट' : 'Net Profit',
+                  value: '₹$_profitAmount',
+                  color: _plum,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _MiniMoneyBox(
+                  label: _isHindi ? 'फ़्लीट पेआउट' : 'Fleet Payout',
                   value: '₹$_payoutAmount',
                   color: const Color(0xFFEA580C),
                 ),
@@ -571,8 +848,8 @@ class _BmtAdminScreenState extends State<BmtAdminScreen> {
               child: _SummaryMiniCard(
                 title: _isHindi ? 'वाहन समस्या' : 'Vehicle Issues',
                 items: const [
-                  ('01', 'Open', Color(0xFFF59E0B)),
-                  ('03', 'Resolved', Color(0xFF22C55E)),
+                  ('01', 'Open Issues', Color(0xFFF59E0B)),
+                  ('03', 'Resolved Issues', Color(0xFF22C55E)),
                 ],
               ),
             ),
@@ -593,10 +870,10 @@ class _BmtAdminScreenState extends State<BmtAdminScreen> {
         _SummaryMiniCard(
           title: _isHindi ? 'दस्तावेज़ बकाया' : 'Vehicle Document Dues',
           items: const [
-            ('07', 'PUC', Color(0xFFF59E0B)),
-            ('11', 'Insurance', Color(0xFF22C55E)),
-            ('06', 'Fitness', Color(0xFFEA580C)),
-            ('01', 'Permit', Color(0xFFEF4444)),
+            ('07', 'PUC Dues', Color(0xFFF59E0B)),
+            ('11', 'Insurance Dues', Color(0xFF22C55E)),
+            ('06', 'Fitness Cert. Dues', Color(0xFFEA580C)),
+            ('01', 'Permit Cert. Dues', Color(0xFFEF4444)),
           ],
         ),
       ],
@@ -641,7 +918,12 @@ class _BmtAdminScreenState extends State<BmtAdminScreen> {
     );
   }
 
-  Widget _buildInTransitTableCard(List<_TransitTripRow> trips) {
+  Widget _buildInTransitTableCard(
+    List<_TransitTripRow> trips, {
+    required int totalCount,
+    required int safePage,
+    required int totalPages,
+  }) {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -665,14 +947,33 @@ class _BmtAdminScreenState extends State<BmtAdminScreen> {
                 ),
               ),
               SizedBox(
-                width: 190,
+                width: 200,
                 child: TextField(
-                  onChanged: (v) => setState(() => _searchQuery = v),
+                  controller: _searchCtrl,
+                  onChanged: (v) => setState(() {
+                    _searchQuery = v;
+                    _pageIndex = 0;
+                  }),
                   decoration: InputDecoration(
-                    hintText: _isHindi ? 'खोजें...' : 'Search',
+                    hintText: _isHindi ? 'खोजें...' : 'Search...',
                     isDense: true,
                     prefixIcon: const Icon(Icons.search, size: 18),
-                    contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                    suffixIcon: _searchQuery.isEmpty
+                        ? null
+                        : IconButton(
+                            icon: const Icon(Icons.close, size: 16),
+                            onPressed: () {
+                              _searchCtrl.clear();
+                              setState(() {
+                                _searchQuery = '';
+                                _pageIndex = 0;
+                              });
+                            },
+                          ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 8,
+                    ),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(8),
                     ),
@@ -685,14 +986,15 @@ class _BmtAdminScreenState extends State<BmtAdminScreen> {
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: DataTable(
-              headingRowHeight: 36,
-              columns: const [
-                DataColumn(label: Text('Trip#')),
-                DataColumn(label: Text('Vehicle')),
-                DataColumn(label: Text('Driver')),
-                DataColumn(label: Text('Tracking#')),
-                DataColumn(label: Text('Created At')),
-                DataColumn(label: Text('Fare')),
+              headingRowColor: WidgetStateProperty.all(const Color(0xFFEAF2FC)),
+              columns: [
+                DataColumn(label: Text(_isHindi ? 'ट्रिप #' : 'Trip#')),
+                DataColumn(label: Text(_isHindi ? 'वाहन' : 'Vehicle')),
+                DataColumn(label: Text(_isHindi ? 'ड्राइवर' : 'Driver')),
+                DataColumn(label: Text(_isHindi ? 'ट्रैकिंग #' : 'Tracking#')),
+                DataColumn(label: Text(_isHindi ? 'समय' : 'Created At')),
+                DataColumn(label: Text(_isHindi ? 'स्रोत' : 'Source')),
+                DataColumn(label: Text(_isHindi ? 'कमीशन' : 'Comm.')),
               ],
               rows: trips
                   .map(
@@ -700,7 +1002,22 @@ class _BmtAdminScreenState extends State<BmtAdminScreen> {
                       cells: [
                         DataCell(Text(t.tripId)),
                         DataCell(Text(t.vehicle)),
-                        DataCell(Text('${t.driver}\n${t.phone}')),
+                        DataCell(
+                          Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(t.driver, style: const TextStyle(fontSize: 12.5)),
+                              Text(
+                                'Phone: ${t.phone}',
+                                style: const TextStyle(
+                                  fontSize: 10.5,
+                                  color: Color(0xFF6B7280),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                         DataCell(
                           Text(
                             t.trackingId,
@@ -711,11 +1028,199 @@ class _BmtAdminScreenState extends State<BmtAdminScreen> {
                           ),
                         ),
                         DataCell(Text(t.createdAt)),
-                        DataCell(Text('₹${t.fare}')),
+                        DataCell(Text(t.source)),
+                        DataCell(
+                          Text(
+                            t.source == 'Direct Fleet' ? '₹0' : '₹${t.commission}',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              color: t.source == 'Direct Fleet'
+                                  ? const Color(0xFF16A34A)
+                                  : _plum,
+                            ),
+                          ),
+                        ),
                       ],
                     ),
                   )
                   .toList(),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              Text(
+                'Page ${safePage + 1} of $totalPages · Total $totalCount',
+                style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280)),
+              ),
+              IconButton(
+                icon: const Icon(Icons.chevron_left),
+                onPressed: safePage > 0
+                    ? () => setState(() => _pageIndex = safePage - 1)
+                    : null,
+              ),
+              IconButton(
+                icon: const Icon(Icons.chevron_right),
+                onPressed: safePage < totalPages - 1
+                    ? () => setState(() => _pageIndex = safePage + 1)
+                    : null,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAutoQrFeedCard() {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(10),
+        boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 4)],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            _isHindi
+                ? 'ऑटो-सेटलमेंट QR फ़ीड (वाहन-लिंक्ड)'
+                : 'Auto-Settlement QR Feed (Vehicle-Linked)',
+            style: const TextStyle(
+              fontWeight: FontWeight.w800,
+              fontSize: 15,
+              color: Color(0xFF1F2937),
+            ),
+          ),
+          const SizedBox(height: 10),
+          ..._qrDeposits.map(
+            (log) => Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF9FAFB),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: const Color(0xFFE5E7EB)),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${log.vehicleNo} · ${log.partyName}',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 13,
+                          ),
+                        ),
+                        Text(
+                          '${log.refId} · ${log.source}',
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: Color(0xFF6B7280),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        '₹${log.amount}',
+                        style: const TextStyle(fontWeight: FontWeight.w900),
+                      ),
+                      Text(
+                        log.status,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF16A34A),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildGiftVoucherCard() {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(10),
+        boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 4)],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                _isHindi ? 'गिफ़्ट वाउचर मैनेजर' : 'Gift Voucher Manager',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 15,
+                  color: Color(0xFF1F2937),
+                ),
+              ),
+              TextButton.icon(
+                onPressed: _openCreateVoucherDialog,
+                icon: const Icon(Icons.add_card_rounded, color: _headerBlue),
+                label: Text(_isHindi ? 'नया वाउचर' : 'Add Voucher'),
+              ),
+            ],
+          ),
+          ..._vouchers.map(
+            (v) => Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF9FAFB),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: const Color(0xFFE5E7EB)),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${v.code} · ₹${v.amount}',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w900,
+                          color: _plum,
+                        ),
+                      ),
+                      Text(
+                        '${v.title} (${v.audience})',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF4B5563),
+                        ),
+                      ),
+                    ],
+                  ),
+                  Switch(
+                    value: v.active,
+                    activeColor: _headerBlue,
+                    onChanged: (val) => setState(() => v.active = val),
+                  ),
+                ],
+              ),
             ),
           ),
         ],
@@ -736,19 +1241,25 @@ class _BmtAdminScreenState extends State<BmtAdminScreen> {
         children: [
           Text(
             _isHindi
-                ? 'पार्टनर KYC और ब्लॉक कंट्रोल'
-                : 'Partner KYC & Block Control',
-            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                ? 'KYC सत्यापन व ब्लॉक कंट्रोल'
+                : 'KYC Verification & Block Control',
+            style: const TextStyle(
+              fontWeight: FontWeight.w800,
+              fontSize: 15,
+              color: Color(0xFF1F2937),
+            ),
           ),
           const SizedBox(height: 10),
-          ...List.generate(_partners.length, (i) {
-            final p = _partners[i];
-            return Container(
+          ..._partners.map(
+            (p) => Container(
               margin: const EdgeInsets.only(bottom: 8),
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: _bgGrey,
+                color: p.blocked
+                    ? const Color(0xFFFEF2F2)
+                    : const Color(0xFFF9FAFB),
                 borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: const Color(0xFFE5E7EB)),
               ),
               child: Row(
                 children: [
@@ -757,33 +1268,40 @@ class _BmtAdminScreenState extends State<BmtAdminScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          p.name,
+                          '${p.name} · ${p.role}',
                           style: const TextStyle(fontWeight: FontWeight.w800),
                         ),
                         Text(
-                          '${p.role} · ${p.city} · ${p.blocked ? "BLOCKED" : (p.verified ? "KYC OK" : "PENDING")}',
-                          style: const TextStyle(fontSize: 12),
+                          '${p.city} · ${p.vehicleNo}',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFF6B7280),
+                          ),
                         ),
                       ],
                     ),
                   ),
                   TextButton(
-                    onPressed: () => setState(() => p.verified = true),
-                    child: Text(_isHindi ? 'मंज़ूर' : 'Approve'),
+                    onPressed: () => setState(() => p.verified = !p.verified),
+                    child: Text(
+                      p.verified
+                          ? (_isHindi ? 'सत्यापित' : 'Verified')
+                          : (_isHindi ? 'मंज़ूर करें' : 'Approve'),
+                    ),
                   ),
-                  TextButton(
+                  const SizedBox(width: 4),
+                  OutlinedButton(
                     onPressed: () => setState(() => p.blocked = !p.blocked),
                     child: Text(
                       p.blocked
                           ? (_isHindi ? 'अनलॉक' : 'Unblock')
                           : (_isHindi ? 'ब्लॉक' : 'Block'),
-                      style: const TextStyle(color: Colors.red),
                     ),
                   ),
                 ],
               ),
-            );
-          }),
+            ),
+          ),
         ],
       ),
     );
@@ -806,42 +1324,33 @@ class _TopBlueKpi extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: color,
-        borderRadius: BorderRadius.circular(10),
-        boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 5)],
+        borderRadius: BorderRadius.circular(8),
       ),
       child: Row(
         children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: Colors.white24,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Icon(icon, color: Colors.white, size: 22),
-          ),
+          Icon(icon, color: Colors.white, size: 32),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
+              crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Text(
                   value,
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 22,
                     fontWeight: FontWeight.w900,
+                    fontSize: 22,
                   ),
                 ),
                 Text(
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white70, fontSize: 11.5),
+                  style: const TextStyle(color: Colors.white70, fontSize: 12),
                 ),
               ],
             ),
@@ -868,9 +1377,9 @@ class _MiniMoneyBox extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: const Color(0xFFF9FAFB),
+        color: const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(0xFFE5E7EB)),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -879,13 +1388,13 @@ class _MiniMoneyBox extends StatelessWidget {
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 11, color: Color(0xFF6B7280)),
+            style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
           ),
-          const SizedBox(height: 3),
+          const SizedBox(height: 4),
           Text(
             value,
             style: TextStyle(
-              fontSize: 14.5,
+              fontSize: 14,
               fontWeight: FontWeight.w900,
               color: color,
             ),
@@ -918,47 +1427,19 @@ class _SectionCard extends StatelessWidget {
             title,
             style: const TextStyle(
               fontWeight: FontWeight.w800,
-              fontSize: 14.5,
+              fontSize: 15,
               color: Color(0xFF1F2937),
             ),
           ),
-          const SizedBox(height: 8),
-          ...rows.map(
-            (r) => Padding(
-              padding: const EdgeInsets.symmetric(vertical: 7),
-              child: Row(
-                children: [
-                  CircleAvatar(
-                    radius: 13,
-                    backgroundColor: r.color.withValues(alpha: 0.14),
-                    child: Icon(r.icon, size: 15, color: r.color),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      r.label,
-                      style: const TextStyle(fontSize: 13, color: Color(0xFF374151)),
-                    ),
-                  ),
-                  Text(
-                    r.value,
-                    style: const TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF111827),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+          const SizedBox(height: 10),
+          ...rows,
         ],
       ),
     );
   }
 }
 
-class _StatRow {
+class _StatRow extends StatelessWidget {
   final IconData icon;
   final Color color;
   final String label;
@@ -970,6 +1451,29 @@ class _StatRow {
     required this.label,
     required this.value,
   });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          Icon(icon, color: color, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              label,
+              style: const TextStyle(fontSize: 13.5, color: Color(0xFF374151)),
+            ),
+          ),
+          Text(
+            value,
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _SummaryMiniCard extends StatelessWidget {
@@ -988,34 +1492,33 @@ class _SummaryMiniCard extends StatelessWidget {
         boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 4)],
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             title,
-            style: const TextStyle(
-              fontWeight: FontWeight.w800,
-              fontSize: 13,
-              color: Color(0xFF1F2937),
-            ),
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
           ),
-          const SizedBox(height: 10),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 14,
+            runSpacing: 8,
             children: items
                 .map(
-                  (it) => Column(
+                  (e) => Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        it.$1,
+                        e.$1,
                         style: TextStyle(
-                          color: it.$3,
                           fontWeight: FontWeight.w900,
                           fontSize: 16,
+                          color: e.$3,
                         ),
                       ),
                       Text(
-                        it.$2,
+                        e.$2,
                         style: const TextStyle(
-                          fontSize: 10.5,
+                          fontSize: 11,
                           color: Color(0xFF6B7280),
                         ),
                       ),
