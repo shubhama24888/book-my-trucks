@@ -39,10 +39,12 @@ class BmtLoadRecord {
   final String stop2;
   final String vehicleType;
   final bool isHeavy;
+  final bool isDirectFleet;
   final String material;
   final double weightTon;
   final double distanceKm;
   final int fareInr;
+  final int commissionInr;
   final String otp;
   String status;
 
@@ -53,10 +55,12 @@ class BmtLoadRecord {
     this.stop2 = '',
     required this.vehicleType,
     required this.isHeavy,
+    this.isDirectFleet = false,
     required this.material,
     required this.weightTon,
     required this.distanceKm,
     required this.fareInr,
+    required this.commissionInr,
     required this.otp,
     required this.status,
   });
@@ -68,10 +72,12 @@ class BmtLoadRecord {
         'stop2': stop2,
         'vehicleType': vehicleType,
         'isHeavy': isHeavy,
+        'isDirectFleet': isDirectFleet,
         'material': material,
         'weightTon': weightTon,
         'distanceKm': distanceKm,
         'fareInr': fareInr,
+        'commissionInr': commissionInr,
         'otp': otp,
         'status': status,
         'updatedAt': fs.FieldValue.serverTimestamp(),
@@ -84,10 +90,12 @@ class BmtLoadRecord {
         stop2: (m['stop2'] ?? '').toString(),
         vehicleType: (m['vehicleType'] ?? '').toString(),
         isHeavy: m['isHeavy'] == true,
+        isDirectFleet: m['isDirectFleet'] == true,
         material: (m['material'] ?? '').toString(),
         weightTon: (m['weightTon'] as num?)?.toDouble() ?? 1,
         distanceKm: (m['distanceKm'] as num?)?.toDouble() ?? 50,
         fareInr: (m['fareInr'] as num?)?.toInt() ?? 0,
+        commissionInr: (m['commissionInr'] as num?)?.toInt() ?? 0,
         otp: (m['otp'] ?? '0000').toString(),
         status: (m['status'] ?? 'Pending').toString(),
       );
@@ -102,7 +110,6 @@ class BmtStore extends ChangeNotifier {
 
   String lang = 'hi';
   double commissionPct = 8;
-  double gstPct = 18;
   double baseRatePerKm = 35;
 
   final List<String> materials36 = const [
@@ -122,10 +129,12 @@ class BmtStore extends ChangeNotifier {
       stop2: 'Behror',
       vehicleType: '17ft Truck',
       isHeavy: true,
+      isDirectFleet: false,
       material: 'TMT Sariya',
       weightTon: 12,
       distanceKm: 165,
       fareInr: 10240,
+      commissionInr: 819,
       otp: '4829',
       status: 'Pending Transporter',
     ),
@@ -142,14 +151,20 @@ class BmtStore extends ChangeNotifier {
       _db!.collection('config').doc('app_rules').snapshots().listen((snap) {
         final data = snap.data();
         if (data == null) return;
-        commissionPct = (data['commissionPct'] as num?)?.toDouble() ?? commissionPct;
-        gstPct = (data['gstPct'] as num?)?.toDouble() ?? gstPct;
-        baseRatePerKm = (data['baseRatePerKm'] as num?)?.toDouble() ?? baseRatePerKm;
+        commissionPct =
+            (data['commissionPct'] as num?)?.toDouble() ?? commissionPct;
+        baseRatePerKm =
+            (data['baseRatePerKm'] as num?)?.toDouble() ?? baseRatePerKm;
         notifyListeners();
       });
 
-      _db!.collection('loads').orderBy('updatedAt', descending: true).snapshots().listen((qs) {
-        final items = qs.docs.map((d) => BmtLoadRecord.fromMap(d.data())).toList();
+      _db!
+          .collection('loads')
+          .orderBy('updatedAt', descending: true)
+          .snapshots()
+          .listen((qs) {
+        final items =
+            qs.docs.map((d) => BmtLoadRecord.fromMap(d.data())).toList();
         if (items.isNotEmpty) {
           loads
             ..clear()
@@ -163,11 +178,10 @@ class BmtStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  int calcFare(double km, double weightTon) {
+  int calcFare(double km, double weightTon, {bool isDirectFleet = false}) {
     final base = km * baseRatePerKm + weightTon * 180;
-    final comm = base * (commissionPct / 100);
-    final gst = (base + comm) * (gstPct / 100);
-    return (base + comm + gst).round();
+    final comm = isDirectFleet ? 0.0 : base * (commissionPct / 100);
+    return (base + comm).round();
   }
 
   Future<void> addLoad({
@@ -176,12 +190,16 @@ class BmtStore extends ChangeNotifier {
     String stop2 = '',
     required String vehicleType,
     required bool isHeavy,
+    bool isDirectFleet = false,
     required String material,
     required double weightTon,
     required double distanceKm,
   }) async {
     final id = 'BMT-${600 + DateTime.now().millisecondsSinceEpoch % 9000}';
     final otp = '${1000 + (DateTime.now().millisecondsSinceEpoch % 8999)}';
+    final fare = calcFare(distanceKm, weightTon, isDirectFleet: isDirectFleet);
+    final comm = isDirectFleet ? 0 : (fare * (commissionPct / 100)).round();
+
     final rec = BmtLoadRecord(
       id: id,
       pickup: pickup.trim().isEmpty ? 'Neem Ka Thana' : pickup.trim(),
@@ -189,18 +207,23 @@ class BmtStore extends ChangeNotifier {
       stop2: stop2.trim(),
       vehicleType: vehicleType,
       isHeavy: isHeavy,
+      isDirectFleet: isDirectFleet,
       material: material,
       weightTon: weightTon,
       distanceKm: distanceKm,
-      fareInr: calcFare(distanceKm, weightTon),
+      fareInr: fare,
+      commissionInr: comm,
       otp: otp,
-      status: isHeavy ? 'Pending Transporter' : 'Assigned to Driver',
+      status: isHeavy ? 'Pending Bilty Approval' : 'Assigned to Driver',
     );
     loads.insert(0, rec);
     notifyListeners();
 
     if (_db != null) {
-      await _db!.collection('loads').doc(id).set(rec.toMap(), fs.SetOptions(merge: true));
+      await _db!
+          .collection('loads')
+          .doc(id)
+          .set(rec.toMap(), fs.SetOptions(merge: true));
     }
   }
 
@@ -232,18 +255,15 @@ class BmtStore extends ChangeNotifier {
 
   Future<void> updateRules({
     required double comm,
-    required double gst,
     required double rate,
   }) async {
     commissionPct = comm;
-    gstPct = gst;
     baseRatePerKm = rate;
     notifyListeners();
 
     if (_db != null) {
       await _db!.collection('config').doc('app_rules').set({
         'commissionPct': comm,
-        'gstPct': gst,
         'baseRatePerKm': rate,
         'updatedAt': fs.FieldValue.serverTimestamp(),
       }, fs.SetOptions(merge: true));
@@ -301,7 +321,6 @@ class _BmtRoleShellState extends State<BmtRoleShell> {
   final _weight = TextEditingController(text: '12');
   final _km = TextEditingController(text: '120');
   final _comm = TextEditingController(text: '8');
-  final _gst = TextEditingController(text: '18');
   final _rate = TextEditingController(text: '35');
 
   String _vehicle = '17ft Truck (Heavy)';
@@ -321,7 +340,6 @@ class _BmtRoleShellState extends State<BmtRoleShell> {
     _weight.dispose();
     _km.dispose();
     _comm.dispose();
-    _gst.dispose();
     _rate.dispose();
     super.dispose();
   }
@@ -344,12 +362,20 @@ class _BmtRoleShellState extends State<BmtRoleShell> {
             title: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(widget.title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+                Text(
+                  widget.title,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 17,
+                  ),
+                ),
                 Text(
                   store.firebaseReady ? 'Firestore Live Sync ON' : 'Local Mode',
                   style: TextStyle(
                     fontSize: 11,
-                    color: store.firebaseReady ? BmtBrandTheme.greenDark : Colors.grey,
+                    color: store.firebaseReady
+                        ? BmtBrandTheme.greenDark
+                        : Colors.grey,
                   ),
                 ),
               ],
@@ -370,40 +396,105 @@ class _BmtRoleShellState extends State<BmtRoleShell> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text(
-                        store.lang == 'hi' ? 'नया लोड बुक करें (3W → Heavy)' : 'Book New Load (3W → Heavy)',
-                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                        store.lang == 'hi'
+                            ? 'नया लोड बुक करें (3W → Heavy)'
+                            : 'Book New Load (3W → Heavy)',
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                       const SizedBox(height: 10),
-                      TextField(controller: _pickup, decoration: const InputDecoration(labelText: 'Pickup', border: OutlineInputBorder())),
+                      TextField(
+                        controller: _pickup,
+                        decoration: const InputDecoration(
+                          labelText: 'Pickup',
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
                       const SizedBox(height: 8),
-                      TextField(controller: _drop, decoration: const InputDecoration(labelText: 'Drop', border: OutlineInputBorder())),
+                      TextField(
+                        controller: _drop,
+                        decoration: const InputDecoration(
+                          labelText: 'Drop',
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
                       const SizedBox(height: 8),
-                      TextField(controller: _stop2, decoration: const InputDecoration(labelText: 'Multi-drop (optional)', border: OutlineInputBorder())),
-                      const SizedBox(height: 8),
-                      DropdownButtonFormField<String>(
-                        initialValue: _vehicle,
-                        decoration: const InputDecoration(labelText: 'Vehicle', border: OutlineInputBorder()),
-                        items: const [
-                          DropdownMenuItem(value: '3W Tempo (Light)', child: Text('3W Tempo (Light → Direct Driver)')),
-                          DropdownMenuItem(value: 'Pickup 8ft (Light)', child: Text('Pickup 8ft (Light → Direct Driver)')),
-                          DropdownMenuItem(value: '17ft Truck (Heavy)', child: Text('17ft Truck (Heavy → Transporter)')),
-                          DropdownMenuItem(value: 'Trailer 32ft (Heavy)', child: Text('Trailer 32ft (Heavy → Transporter)')),
-                        ],
-                        onChanged: (v) => setState(() => _vehicle = v ?? _vehicle),
+                      TextField(
+                        controller: _stop2,
+                        decoration: const InputDecoration(
+                          labelText: 'Multi-drop (optional)',
+                          border: OutlineInputBorder(),
+                        ),
                       ),
                       const SizedBox(height: 8),
                       DropdownButtonFormField<String>(
-                        initialValue: _material,
-                        decoration: const InputDecoration(labelText: 'Material', border: OutlineInputBorder()),
-                        items: store.materials36.map((m) => DropdownMenuItem(value: m, child: Text(m))).toList(),
-                        onChanged: (v) => setState(() => _material = v ?? _material),
+                        value: _vehicle,
+                        decoration: const InputDecoration(
+                          labelText: 'Vehicle',
+                          border: OutlineInputBorder(),
+                        ),
+                        items: const [
+                          DropdownMenuItem(
+                            value: '3W Tempo (Light)',
+                            child: Text('3W Tempo (Light → Direct Driver)'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'Pickup 8ft (Light)',
+                            child: Text('Pickup 8ft (Light → Direct Driver)'),
+                          ),
+                          DropdownMenuItem(
+                            value: '17ft Truck (Heavy)',
+                            child: Text('17ft Truck (Heavy → Transporter)'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'Trailer 32ft (Heavy)',
+                            child: Text('Trailer 32ft (Heavy → Transporter)'),
+                          ),
+                        ],
+                        onChanged: (v) =>
+                            setState(() => _vehicle = v ?? _vehicle),
+                      ),
+                      const SizedBox(height: 8),
+                      DropdownButtonFormField<String>(
+                        value: _material,
+                        decoration: const InputDecoration(
+                          labelText: 'Material',
+                          border: OutlineInputBorder(),
+                        ),
+                        items: store.materials36
+                            .map(
+                              (m) => DropdownMenuItem(value: m, child: Text(m)),
+                            )
+                            .toList(),
+                        onChanged: (v) =>
+                            setState(() => _material = v ?? _material),
                       ),
                       const SizedBox(height: 8),
                       Row(
                         children: [
-                          Expanded(child: TextField(controller: _weight, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Ton', border: OutlineInputBorder()))),
+                          Expanded(
+                            child: TextField(
+                              controller: _weight,
+                              keyboardType: TextInputType.number,
+                              decoration: const InputDecoration(
+                                labelText: 'Ton',
+                                border: OutlineInputBorder(),
+                              ),
+                            ),
+                          ),
                           const SizedBox(width: 8),
-                          Expanded(child: TextField(controller: _km, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'KM', border: OutlineInputBorder()))),
+                          Expanded(
+                            child: TextField(
+                              controller: _km,
+                              keyboardType: TextInputType.number,
+                              decoration: const InputDecoration(
+                                labelText: 'KM',
+                                border: OutlineInputBorder(),
+                              ),
+                            ),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 12),
@@ -415,12 +506,16 @@ class _BmtRoleShellState extends State<BmtRoleShell> {
                             stop2: _stop2.text,
                             vehicleType: _vehicle,
                             isHeavy: _vehicle.contains('Heavy'),
+                            isDirectFleet: false,
                             material: _material,
                             weightTon: double.tryParse(_weight.text) ?? 1,
                             distanceKm: double.tryParse(_km.text) ?? 50,
                           );
                         },
-                        style: FilledButton.styleFrom(backgroundColor: BmtBrandTheme.green, padding: const EdgeInsets.symmetric(vertical: 14)),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: BmtBrandTheme.green,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                        ),
                         child: const Text('BOOK LOAD'),
                       ),
                     ],
@@ -433,25 +528,48 @@ class _BmtRoleShellState extends State<BmtRoleShell> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Text('Admin Master Control', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                      const Text(
+                        'Admin Master Control',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
                       const SizedBox(height: 10),
                       Row(
                         children: [
-                          Expanded(child: TextField(controller: _comm, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Comm %', border: OutlineInputBorder()))),
+                          Expanded(
+                            child: TextField(
+                              controller: _comm,
+                              keyboardType: TextInputType.number,
+                              decoration: const InputDecoration(
+                                labelText: 'Comm %',
+                                border: OutlineInputBorder(),
+                              ),
+                            ),
+                          ),
                           const SizedBox(width: 8),
-                          Expanded(child: TextField(controller: _gst, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'GST %', border: OutlineInputBorder()))),
-                          const SizedBox(width: 8),
-                          Expanded(child: TextField(controller: _rate, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: '₹/KM', border: OutlineInputBorder()))),
+                          Expanded(
+                            child: TextField(
+                              controller: _rate,
+                              keyboardType: TextInputType.number,
+                              decoration: const InputDecoration(
+                                labelText: '₹/KM',
+                                border: OutlineInputBorder(),
+                              ),
+                            ),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 10),
                       FilledButton(
                         onPressed: () => store.updateRules(
                           comm: double.tryParse(_comm.text) ?? 8,
-                          gst: double.tryParse(_gst.text) ?? 18,
                           rate: double.tryParse(_rate.text) ?? 35,
                         ),
-                        style: FilledButton.styleFrom(backgroundColor: BmtBrandTheme.sky),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: BmtBrandTheme.sky,
+                        ),
                         child: const Text('SAVE & SYNC RULES'),
                       ),
                     ],
@@ -469,34 +587,49 @@ class _BmtRoleShellState extends State<BmtRoleShell> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text('${l.id} · ${l.pickup} → ${l.drop}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                            Text(
+                              '${l.id} · ${l.pickup} → ${l.drop}',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
                             Chip(label: Text(l.status)),
                           ],
                         ),
-                        Text('${l.vehicleType} · ${l.material} · ${l.weightTon}T · ₹${l.fareInr} · OTP ${l.otp}'),
+                        Text(
+                          '${l.vehicleType} · ${l.material} · ${l.weightTon}T · ₹${l.fareInr} · Comm ₹${l.commissionInr} · OTP ${l.otp}',
+                        ),
                         const SizedBox(height: 8),
                         Wrap(
                           spacing: 8,
                           children: [
                             if (widget.role == BmtRole.transporter)
                               FilledButton(
-                                onPressed: () => store.setStatus(l.id, 'Assigned to Driver'),
-                                child: const Text('Assign Driver'),
+                                onPressed: () => store.setStatus(
+                                  l.id,
+                                  'Bilty Approved & Assigned',
+                                ),
+                                child: const Text('Approve Bilty & Assign'),
                               ),
                             if (widget.role == BmtRole.driver) ...[
                               FilledButton(
-                                onPressed: () => store.setStatus(l.id, 'In Transit'),
+                                onPressed: () =>
+                                    store.setStatus(l.id, 'In Transit'),
                                 child: const Text('Start Trip'),
                               ),
                               OutlinedButton(
-                                onPressed: () => store.setStatus(l.id, 'Delivered'),
+                                onPressed: () =>
+                                    store.setStatus(l.id, 'Delivered'),
                                 child: const Text('Delivered'),
                               ),
                             ],
                             if (widget.role == BmtRole.admin)
                               TextButton(
                                 onPressed: () => store.removeLoad(l.id),
-                                child: const Text('Cancel Load', style: TextStyle(color: Colors.red)),
+                                child: const Text(
+                                  'Cancel Load',
+                                  style: TextStyle(color: Colors.red),
+                                ),
                               ),
                           ],
                         ),
