@@ -84,7 +84,11 @@ class BmtBookingStatusScreen extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      const Icon(Icons.check_circle_rounded, color: _plum, size: 28),
+                      const Icon(
+                        Icons.check_circle_rounded,
+                        color: _plum,
+                        size: 28,
+                      ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
@@ -105,11 +109,17 @@ class BmtBookingStatusScreen extends StatelessWidget {
                     isHindi
                         ? 'ड्राइवर / ट्रांसपोर्टर को लोड अलर्ट भेज दिया गया है। अनलोडिंग के समय OTP साझा करें।'
                         : 'Load alert dispatched to driver/transporter. Share OTP at delivery.',
-                    style: const TextStyle(color: Color(0xFF374151), fontSize: 13.5),
+                    style: const TextStyle(
+                      color: Color(0xFF374151),
+                      fontSize: 13.5,
+                    ),
                   ),
                   const SizedBox(height: 14),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(14),
@@ -204,13 +214,20 @@ class BmtBookingStatusScreen extends StatelessWidget {
               },
               icon: const Icon(Icons.copy_rounded, color: _plum),
               label: Text(
-                isHindi ? 'डिटेल कॉपी करें (WhatsApp के लिए)' : 'Copy Details (for WhatsApp)',
-                style: const TextStyle(color: _plum, fontWeight: FontWeight.w800),
+                isHindi
+                    ? 'डिटेल कॉपी करें (WhatsApp के लिए)'
+                    : 'Copy Details (for WhatsApp)',
+                style: const TextStyle(
+                  color: _plum,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
               style: OutlinedButton.styleFrom(
                 side: const BorderSide(color: _plum),
                 minimumSize: const Size.fromHeight(50),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
               ),
             ),
             const SizedBox(height: 10),
@@ -220,10 +237,14 @@ class BmtBookingStatusScreen extends StatelessWidget {
                 backgroundColor: _plum,
                 foregroundColor: Colors.white,
                 minimumSize: const Size.fromHeight(52),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
               ),
               child: Text(
-                isHindi ? 'मैप डैशबोर्ड पर वापस जाएँ' : 'Back to Map Dashboard',
+                isHindi
+                    ? 'मैप डैशबोर्ड पर वापस जाएँ'
+                    : 'Back to Map Dashboard',
                 style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
               ),
             ),
@@ -264,7 +285,9 @@ class _DetailRow extends StatelessWidget {
               value,
               textAlign: TextAlign.end,
               style: TextStyle(
-                color: highlight ? const Color(0xFF4A154B) : const Color(0xFF111827),
+                color: highlight
+                    ? const Color(0xFF4A154B)
+                    : const Color(0xFF111827),
                 fontWeight: highlight ? FontWeight.w900 : FontWeight.w700,
                 fontSize: highlight ? 16 : 14,
               ),
