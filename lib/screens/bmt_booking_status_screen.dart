@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-class BmtBookingStatusScreen extends StatelessWidget {
+import '../services/bmt_local_store.dart';
+
+class BmtBookingStatusScreen extends StatefulWidget {
   static const Color _plum = Color(0xFF4A154B);
   static const Color _softPlum = Color(0xFFF5EEF6);
 
@@ -12,6 +14,8 @@ class BmtBookingStatusScreen extends StatelessWidget {
   final String drop;
   final String multiDrop;
   final String vehicleName;
+  final bool isHeavy;
+  final bool isPreBook;
   final String routeLabel;
   final String material;
   final String tons;
@@ -27,6 +31,8 @@ class BmtBookingStatusScreen extends StatelessWidget {
     required this.drop,
     this.multiDrop = '',
     required this.vehicleName,
+    this.isHeavy = true,
+    this.isPreBook = false,
     required this.routeLabel,
     required this.material,
     required this.tons,
@@ -34,16 +40,43 @@ class BmtBookingStatusScreen extends StatelessWidget {
     required this.fare,
   });
 
+  @override
+  State<BmtBookingStatusScreen> createState() => _BmtBookingStatusScreenState();
+}
+
+class _BmtBookingStatusScreenState extends State<BmtBookingStatusScreen> {
+  @override
+  void initState() {
+    super.initState();
+    BmtLocalStore.saveBooking(
+      BmtSharedBooking(
+        bookingId: widget.bookingId,
+        otpCode: widget.otpCode,
+        pickup: widget.pickup,
+        drop: widget.drop,
+        multiDrop: widget.multiDrop,
+        vehicleName: widget.vehicleName,
+        isHeavy: widget.isHeavy,
+        material: widget.material,
+        weightLabel: widget.tons,
+        km: widget.km,
+        fare: widget.fare,
+        status: widget.isPreBook ? 'Scheduled' : 'New Request',
+        isPreBook: widget.isPreBook,
+      ),
+    );
+  }
+
   String _shareSummary() {
-    final route = multiDrop.trim().isEmpty
-        ? '$pickup -> $drop'
-        : '$pickup -> $drop (Via: ${multiDrop.trim()})';
-    return 'BookMyTrucks Booking $bookingId\n'
-        'Route: $route ($km KM)\n'
-        'Vehicle: $vehicleName ($routeLabel)\n'
-        'Material: $material · ${tons}T\n'
-        'Fare: Rs.$fare\n'
-        'OTP: $otpCode';
+    final route = widget.multiDrop.trim().isEmpty
+        ? '${widget.pickup} -> ${widget.drop}'
+        : '${widget.pickup} -> ${widget.drop} (Via: ${widget.multiDrop.trim()})';
+    return 'BookMyTrucks Booking ${widget.bookingId}\n'
+        'Route: $route (${widget.km} KM)\n'
+        'Vehicle: ${widget.vehicleName} (${widget.routeLabel})\n'
+        'Material: ${widget.material} · ${widget.tons}\n'
+        'Fare: Rs.${widget.fare}\n'
+        'OTP: ${widget.otpCode}';
   }
 
   @override
@@ -61,10 +94,10 @@ class BmtBookingStatusScreen extends StatelessWidget {
       backgroundColor: Colors.white,
       appBar: AppBar(
         backgroundColor: Colors.white,
-        foregroundColor: _plum,
+        foregroundColor: BmtBookingStatusScreen._plum,
         elevation: 0.5,
         title: Text(
-          isHindi ? 'बुकिंग कन्फ़र्मेशन' : 'Booking Confirmation',
+          widget.isHindi ? 'बुकिंग कन्फ़र्मेशन' : 'Booking Confirmation',
           style: const TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
@@ -75,7 +108,7 @@ class BmtBookingStatusScreen extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                color: _softPlum,
+                color: BmtBookingStatusScreen._softPlum,
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(color: const Color(0xFFD5BED8)),
               ),
@@ -86,17 +119,17 @@ class BmtBookingStatusScreen extends StatelessWidget {
                     children: [
                       const Icon(
                         Icons.check_circle_rounded,
-                        color: _plum,
+                        color: BmtBookingStatusScreen._plum,
                         size: 28,
                       ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          isHindi
+                          widget.isHindi
                               ? 'लोड बुकिंग कन्फ़र्म हो गई है'
                               : 'Your Load Booking is Confirmed',
                           style: const TextStyle(
-                            color: _plum,
+                            color: BmtBookingStatusScreen._plum,
                             fontSize: 17,
                             fontWeight: FontWeight.w900,
                           ),
@@ -106,9 +139,9 @@ class BmtBookingStatusScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    isHindi
-                        ? 'ड्राइवर / ट्रांसपोर्टर को लोड अलर्ट भेज दिया गया है। अनलोडिंग के समय OTP साझा करें।'
-                        : 'Load alert dispatched to driver/transporter. Share OTP at delivery.',
+                    widget.isHindi
+                        ? 'रिक्वेस्ट सेव हो गई है। अनलोडिंग के समय OTP साझा करें।'
+                        : 'Booking saved. Share OTP at unloading.',
                     style: const TextStyle(
                       color: Color(0xFF374151),
                       fontSize: 13.5,
@@ -131,7 +164,7 @@ class BmtBookingStatusScreen extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'ID: $bookingId',
+                              'ID: ${widget.bookingId}',
                               style: const TextStyle(
                                 color: Color(0xFF6B7280),
                                 fontWeight: FontWeight.w700,
@@ -140,9 +173,9 @@ class BmtBookingStatusScreen extends StatelessWidget {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              isHindi ? 'डिलीवरी OTP' : 'Delivery OTP',
+                              widget.isHindi ? 'डिलीवरी OTP' : 'Delivery OTP',
                               style: const TextStyle(
-                                color: _plum,
+                                color: BmtBookingStatusScreen._plum,
                                 fontWeight: FontWeight.w800,
                                 fontSize: 14,
                               ),
@@ -150,9 +183,9 @@ class BmtBookingStatusScreen extends StatelessWidget {
                           ],
                         ),
                         Text(
-                          otpCode,
+                          widget.otpCode,
                           style: const TextStyle(
-                            color: _plum,
+                            color: BmtBookingStatusScreen._plum,
                             fontSize: 26,
                             fontWeight: FontWeight.w900,
                             letterSpacing: 4,
@@ -175,23 +208,23 @@ class BmtBookingStatusScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _DetailRow(
-                    label: isHindi ? 'रूट' : 'Route',
-                    value: multiDrop.trim().isEmpty
-                        ? '$pickup → $drop'
-                        : '$pickup → $drop (${multiDrop.trim()})',
+                  _StatusDetailRow(
+                    label: widget.isHindi ? 'रूट' : 'Route',
+                    value: widget.multiDrop.trim().isEmpty
+                        ? '${widget.pickup} → ${widget.drop}'
+                        : '${widget.pickup} → ${widget.drop} (${widget.multiDrop.trim()})',
                   ),
-                  _DetailRow(
-                    label: isHindi ? 'वाहन' : 'Vehicle',
-                    value: '$vehicleName · $routeLabel',
+                  _StatusDetailRow(
+                    label: widget.isHindi ? 'वाहन' : 'Vehicle',
+                    value: '${widget.vehicleName} · ${widget.routeLabel}',
                   ),
-                  _DetailRow(
-                    label: isHindi ? 'मटेरियल' : 'Material',
-                    value: '$material · ${tons}T · $km KM',
+                  _StatusDetailRow(
+                    label: widget.isHindi ? 'मटेरियल' : 'Material',
+                    value: '${widget.material} · ${widget.tons} · ${widget.km} KM',
                   ),
-                  _DetailRow(
-                    label: isHindi ? 'अनुमानित भाड़ा' : 'Estimated Fare',
-                    value: '₹$fare',
+                  _StatusDetailRow(
+                    label: widget.isHindi ? 'अनुमानित भाड़ा' : 'Estimated Fare',
+                    value: '₹${widget.fare}',
                     highlight: true,
                   ),
                 ],
@@ -205,25 +238,28 @@ class BmtBookingStatusScreen extends StatelessWidget {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text(
-                      isHindi
+                      widget.isHindi
                           ? 'बुकिंग डिटेल और OTP कॉपी हो गए।'
                           : 'Booking details and OTP copied.',
                     ),
                   ),
                 );
               },
-              icon: const Icon(Icons.copy_rounded, color: _plum),
+              icon: const Icon(
+                Icons.copy_rounded,
+                color: BmtBookingStatusScreen._plum,
+              ),
               label: Text(
-                isHindi
+                widget.isHindi
                     ? 'डिटेल कॉपी करें (WhatsApp के लिए)'
                     : 'Copy Details (for WhatsApp)',
                 style: const TextStyle(
-                  color: _plum,
+                  color: BmtBookingStatusScreen._plum,
                   fontWeight: FontWeight.w800,
                 ),
               ),
               style: OutlinedButton.styleFrom(
-                side: const BorderSide(color: _plum),
+                side: const BorderSide(color: BmtBookingStatusScreen._plum),
                 minimumSize: const Size.fromHeight(50),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
@@ -234,7 +270,7 @@ class BmtBookingStatusScreen extends StatelessWidget {
             ElevatedButton(
               onPressed: () => Navigator.of(context).pop(),
               style: ElevatedButton.styleFrom(
-                backgroundColor: _plum,
+                backgroundColor: BmtBookingStatusScreen._plum,
                 foregroundColor: Colors.white,
                 minimumSize: const Size.fromHeight(52),
                 shape: RoundedRectangleBorder(
@@ -242,7 +278,7 @@ class BmtBookingStatusScreen extends StatelessWidget {
                 ),
               ),
               child: Text(
-                isHindi
+                widget.isHindi
                     ? 'मैप डैशबोर्ड पर वापस जाएँ'
                     : 'Back to Map Dashboard',
                 style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
@@ -255,12 +291,12 @@ class BmtBookingStatusScreen extends StatelessWidget {
   }
 }
 
-class _DetailRow extends StatelessWidget {
+class _StatusDetailRow extends StatelessWidget {
   final String label;
   final String value;
   final bool highlight;
 
-  const _DetailRow({
+  const _StatusDetailRow({
     required this.label,
     required this.value,
     this.highlight = false,
