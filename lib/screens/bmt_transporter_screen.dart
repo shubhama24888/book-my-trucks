@@ -1,19 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-class _FleetTruck {
+class _HeavyFleetRecord {
   final String truckNo;
   final String type;
-  final String driverName;
-  final String status;
-  final String rateCard;
+  final String maxCapacityLabel;
+  String assignedDriver;
+  String? lockedByTransporter;
+  String verificationOtp;
+  bool otpVerified;
 
-  const _FleetTruck({
+  _HeavyFleetRecord({
     required this.truckNo,
     required this.type,
-    required this.driverName,
-    required this.status,
-    required this.rateCard,
+    required this.maxCapacityLabel,
+    required this.assignedDriver,
+    required this.verificationOtp,
+    this.lockedByTransporter,
+    this.otpVerified = false,
   });
 }
 
@@ -29,53 +33,100 @@ class _BmtTransporterScreenState extends State<BmtTransporterScreen> {
   static const Color _softPlum = Color(0xFFF5EEF6);
 
   bool _isHindi = true;
-  final _quoteCtrl = TextEditingController(text: '10480');
+  final _firmNameCtrl = TextEditingController(text: 'Shekhawati Fleet Co.');
   final _gstCtrl = TextEditingController(text: '08AABCM1234F1Z5');
+  final _otpVerifyCtrl = TextEditingController();
 
-  final List<_FleetTruck> _fleet = [
-    const _FleetTruck(
-      truckNo: 'RJ-23-GA-4412',
-      type: '17ft Truck (Heavy)',
-      driverName: 'Ramesh Gurjar',
-      status: 'Assigned · BMT-501',
-      rateCard: '₹4,200 + ₹50/KM',
+  final List<_HeavyFleetRecord> _fleet = [
+    _HeavyFleetRecord(
+      truckNo: 'RJ23GA4412',
+      type: 'Eicher 17ft',
+      maxCapacityLabel: '10 Ton',
+      assignedDriver: 'Ramesh Gurjar',
+      verificationOtp: '4829',
     ),
-    const _FleetTruck(
-      truckNo: 'RJ-14-GC-8891',
-      type: '22ft Multi-Axle',
-      driverName: 'Suresh Yadav',
-      status: 'Available',
-      rateCard: '₹6,500 + ₹68/KM',
+    _HeavyFleetRecord(
+      truckNo: 'RJ14GC8891',
+      type: 'Truck (10 Wheel)',
+      maxCapacityLabel: '32 Ton',
+      assignedDriver: 'Suresh Yadav',
+      verificationOtp: '7314',
+      lockedByTransporter: 'Other Transporter',
+    ),
+    _HeavyFleetRecord(
+      truckNo: 'RJ23GE9021',
+      type: 'Eicher 19ft',
+      maxCapacityLabel: '14 Ton',
+      assignedDriver: 'Vikram Jat',
+      verificationOtp: '5512',
     ),
   ];
 
   @override
   void dispose() {
-    _quoteCtrl.dispose();
+    _firmNameCtrl.dispose();
     _gstCtrl.dispose();
+    _otpVerifyCtrl.dispose();
     super.dispose();
   }
 
-  void _assignDriver(int index) {
-    setState(() {
-      final old = _fleet[index];
-      _fleet[index] = _FleetTruck(
-        truckNo: old.truckNo,
-        type: old.type,
-        driverName: old.driverName,
-        status: 'Dispatched · Quote ₹${_quoteCtrl.text}',
-        rateCard: old.rateCard,
+  void _lockTruck(int index) {
+    final firm = _firmNameCtrl.text.trim().isEmpty
+        ? 'Active Transporter'
+        : _firmNameCtrl.text.trim();
+    final truck = _fleet[index];
+
+    if (truck.lockedByTransporter != null &&
+        truck.lockedByTransporter != firm) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _isHindi
+                ? '${truck.truckNo} पहले से दूसरे ट्रांसपोर्टर से लॉक है।'
+                : '${truck.truckNo} is already locked by another transporter.',
+          ),
+        ),
       );
-    });
+      return;
+    }
+
+    setState(() => truck.lockedByTransporter = firm);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
           _isHindi
-              ? '${_fleet[index].truckNo} के लिए कोट/ड्राइवर अपडेट हुआ।'
-              : 'Quote & driver updated for ${_fleet[index].truckNo}.',
+              ? '${truck.truckNo} आपके फ़र्म के लिए लॉक हो गया।'
+              : '${truck.truckNo} locked for $firm.',
         ),
       ),
     );
+  }
+
+  void _verifyDriverOtp(int index) {
+    final truck = _fleet[index];
+    if (_otpVerifyCtrl.text.trim() == truck.verificationOtp) {
+      setState(() => truck.otpVerified = true);
+      _otpVerifyCtrl.clear();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _isHindi
+                ? '${truck.assignedDriver} का OTP वेरिफ़िकेशन पूरा।'
+                : 'Driver OTP verified.',
+          ),
+        ),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _isHindi
+                ? 'गलत OTP (सही OTP: ${truck.verificationOtp})'
+                : 'Wrong OTP (${truck.verificationOtp})',
+          ),
+        ),
+      );
+    }
   }
 
   @override
@@ -89,6 +140,10 @@ class _BmtTransporterScreenState extends State<BmtTransporterScreen> {
       ),
     );
 
+    final firm = _firmNameCtrl.text.trim().isEmpty
+        ? 'Active Transporter'
+        : _firmNameCtrl.text.trim();
+
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
@@ -96,7 +151,7 @@ class _BmtTransporterScreenState extends State<BmtTransporterScreen> {
         foregroundColor: _plum,
         elevation: 0.5,
         title: Text(
-          _isHindi ? 'BMT ट्रांसपोर्टर' : 'BMT Transporter',
+          _isHindi ? 'BMT ट्रांसपोर्टर (Heavy Fleet)' : 'BMT Transporter',
           style: const TextStyle(fontWeight: FontWeight.w900),
         ),
         actions: [
@@ -129,54 +184,55 @@ class _BmtTransporterScreenState extends State<BmtTransporterScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           Container(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: _softPlum,
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(16),
               border: Border.all(color: const Color(0xFFD5BED8)),
             ),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  _isHindi ? 'फ़्लीट और भाड़ा कोटेशन' : 'Fleet & Fare Quote',
-                  style: const TextStyle(color: _plum, fontWeight: FontWeight.w900, fontSize: 16),
+                TextField(
+                  controller: _firmNameCtrl,
+                  decoration: InputDecoration(
+                    labelText: _isHindi ? 'ट्रांसपोर्टर फ़र्म का नाम' : 'Firm Name',
+                    filled: true,
+                    fillColor: Colors.white,
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
                 ),
                 const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _quoteCtrl,
-                        keyboardType: TextInputType.number,
-                        decoration: InputDecoration(
-                          labelText: _isHindi ? 'भाड़ा कोट (₹)' : 'Quote (₹)',
-                          filled: true,
-                          fillColor: Colors.white,
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: TextField(
-                        controller: _gstCtrl,
-                        decoration: InputDecoration(
-                          labelText: 'GSTIN',
-                          filled: true,
-                          fillColor: Colors.white,
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                        ),
-                      ),
-                    ),
-                  ],
+                TextField(
+                  controller: _gstCtrl,
+                  decoration: InputDecoration(
+                    labelText: 'GSTIN',
+                    filled: true,
+                    fillColor: Colors.white,
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _otpVerifyCtrl,
+            keyboardType: TextInputType.number,
+            maxLength: 4,
+            decoration: InputDecoration(
+              counterText: '',
+              labelText: _isHindi
+                  ? 'ड्राइवर वेरिफ़िकेशन OTP दर्ज करें'
+                  : 'Enter Driver Verification OTP',
+              prefixIcon: const Icon(Icons.lock_person_rounded, color: _plum),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+            ),
+          ),
+          const SizedBox(height: 12),
           ...List.generate(_fleet.length, (i) {
             final t = _fleet[i];
+            final lockedByOther =
+                t.lockedByTransporter != null && t.lockedByTransporter != firm;
             return Container(
               margin: const EdgeInsets.only(bottom: 12),
               padding: const EdgeInsets.all(14),
@@ -191,21 +247,50 @@ class _BmtTransporterScreenState extends State<BmtTransporterScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(t.truckNo, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
-                      Text(t.status, style: const TextStyle(color: _plum, fontWeight: FontWeight.w700, fontSize: 12)),
+                      Text(
+                        '${t.truckNo} · ${t.type}',
+                        style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15),
+                      ),
+                      Text(
+                        lockedByOther
+                            ? 'Locked'
+                            : (t.lockedByTransporter == null ? 'Open' : 'Yours'),
+                        style: TextStyle(
+                          color: lockedByOther ? Colors.red : _plum,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 4),
-                  Text('${t.type} · ${t.rateCard}', style: const TextStyle(color: Color(0xFF4B5563))),
-                  Text('Driver: ${t.driverName}', style: const TextStyle(color: Color(0xFF111827), fontWeight: FontWeight.w600)),
+                  Text(
+                    'Capacity: ${t.maxCapacityLabel} · Driver: ${t.assignedDriver} · OTP: ${t.verificationOtp}',
+                    style: const TextStyle(color: Color(0xFF4B5563), fontSize: 12.5),
+                  ),
                   const SizedBox(height: 10),
-                  ElevatedButton(
-                    onPressed: () => _assignDriver(i),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: _plum,
-                      foregroundColor: Colors.white,
-                    ),
-                    child: Text(_isHindi ? 'ड्राइवर व कोट भेजें' : 'Dispatch Driver & Quote'),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      ElevatedButton(
+                        onPressed: lockedByOther ? null : () => _lockTruck(i),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: _plum,
+                          foregroundColor: Colors.white,
+                        ),
+                        child: Text(
+                          _isHindi ? 'ट्रक फ़ाइनल करें' : 'Finalize Truck',
+                        ),
+                      ),
+                      OutlinedButton(
+                        onPressed: () => _verifyDriverOtp(i),
+                        child: Text(
+                          t.otpVerified
+                              ? (_isHindi ? 'OTP वेरिफ़ाइड' : 'OTP Verified')
+                              : (_isHindi ? 'OTP वेरिफ़ाई करें' : 'Verify OTP'),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
