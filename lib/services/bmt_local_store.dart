@@ -222,6 +222,6 @@ class BmtLocalStore {
       'dlNumber': dlNumber.toUpperCase(),
       'corridors': corridors.join('|'),
     };
-    await prefs.setString(_driverProfileKey, jsonEncode(payload));
+    await prefs.setString(_driverProfileKey, jsonEncode(payload))
   }
 }
