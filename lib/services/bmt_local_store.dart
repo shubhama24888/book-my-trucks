@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+typedef BmtStringMap = Map<String, String>;
+
 class BmtSharedBooking {
   final String bookingId;
   final String otpCode;
@@ -144,7 +146,7 @@ class BmtLocalStore {
     );
   }
 
-  static Future> loadTruckLocks() async {
+  static Future<BmtStringMap> loadTruckLocks() async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_truckLocksKey);
     if (raw == null || raw.isEmpty) {
@@ -154,7 +156,7 @@ class BmtLocalStore {
     return decoded.map((k, v) => MapEntry(k.toUpperCase(), v.toString()));
   }
 
-  static Future<void> saveTruckLocks(Map<String, String> locks) async {
+  static Future<void> saveTruckLocks(BmtStringMap locks) async {
     final prefs = await SharedPreferences.getInstance();
     final normalized = locks.map(
       (k, v) => MapEntry(k.trim().toUpperCase(), v.trim()),
@@ -193,7 +195,7 @@ class BmtLocalStore {
     await saveTruckLocks(locks);
   }
 
-  static Future> loadDriverProfile() async {
+  static Future<BmtStringMap> loadDriverProfile() async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_driverProfileKey);
     if (raw == null || raw.isEmpty) return <String, String>{};
