@@ -3,6 +3,8 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../services/bmt_local_store.dart';
+
 enum BmtRole { customer, driver, transporter, admin }
 
 class BmtBrandTheme {
@@ -11,6 +13,10 @@ class BmtBrandTheme {
   static const Color sky = Color(0xFF0EA5E9);
   static const Color bg = Color(0xFFF3F9F6);
   static const Color ink = Color(0xFF0F172A);
+
+  static const String osmTileUrl =
+      'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+  static const String osmUserAgent = 'com.bookmytrucks.app';
 
   static ThemeData lightTheme() {
     return ThemeData(
@@ -111,6 +117,7 @@ class BmtStore extends ChangeNotifier {
   String lang = 'hi';
   double commissionPct = 8;
   double baseRatePerKm = 35;
+  Map<String, String> truckLocks = <String, String>{};
 
   final List<String> materials36 = const [
     'TMT Sariya',
@@ -172,6 +179,12 @@ class BmtStore extends ChangeNotifier {
 
   Future<void> initFirebaseAndSync() async {
     try {
+      truckLocks = await BmtLocalStore.loadTruckLocks();
+    } catch (_) {
+      truckLocks = <String, String>{};
+    }
+
+    try {
       if (Firebase.apps.isEmpty) {
         await Firebase.initializeApp();
       }
@@ -212,6 +225,18 @@ class BmtStore extends ChangeNotifier {
     final base = km * baseRatePerKm + weightTon * 180;
     final comm = isDirectFleet ? 0.0 : base * (commissionPct / 100);
     return (base + comm).round();
+  }
+
+  Future<bool> lockTruck(String truckNo, String transporterName) async {
+    final ok = await BmtLocalStore.lockTruckIfAvailable(
+      truckNo: truckNo,
+      transporterName: transporterName,
+    );
+    if (ok) {
+      truckLocks = await BmtLocalStore.loadTruckLocks();
+      notifyListeners();
+    }
+    return ok;
   }
 
   Future<void> addLoad({
