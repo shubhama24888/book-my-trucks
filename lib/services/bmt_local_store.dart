@@ -148,7 +148,7 @@ class BmtLocalStore {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_truckLocksKey);
     if (raw == null || raw.isEmpty) {
-      return {'RJ14GC8891': 'Other Transporter'};
+      return <String, String>{'RJ14GC8891': 'Other Transporter'};
     }
     final decoded = jsonDecode(raw) as Map<String, dynamic>;
     return decoded.map((k, v) => MapEntry(k.toUpperCase(), v.toString()));
@@ -169,7 +169,7 @@ class BmtLocalStore {
     final key = truckNumber.trim().toUpperCase();
     final firm = transporterFirm.trim();
     if (key.isEmpty || firm.isEmpty) return false;
-    final locks = await loadTruckLocks();
+    final locks = await BmtLocalStore.loadTruckLocks();
     final existing = locks[key];
     if (existing != null && existing != firm) {
       return false;
@@ -188,7 +188,7 @@ class BmtLocalStore {
 
   static Future<void> releaseTruckLock(String truckNo) async {
     final key = truckNo.trim().toUpperCase();
-    final locks = await loadTruckLocks();
+    final locks = await BmtLocalStore.loadTruckLocks();
     locks.remove(key);
     await saveTruckLocks(locks);
   }
@@ -196,7 +196,7 @@ class BmtLocalStore {
   static Future> loadDriverProfile() async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_driverProfileKey);
-    if (raw == null || raw.isEmpty) return {};
+    if (raw == null || raw.isEmpty) return <String, String>{};
     final decoded = jsonDecode(raw) as Map<String, dynamic>;
     return decoded.map((k, v) => MapEntry(k, v.toString()));
   }
