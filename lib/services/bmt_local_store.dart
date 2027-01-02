@@ -169,7 +169,7 @@ class BmtLocalStore {
     final key = truckNumber.trim().toUpperCase();
     final firm = transporterFirm.trim();
     if (key.isEmpty || firm.isEmpty) return false;
-    final locks = await BmtLocalStore.loadTruckLocks();
+    final locks = await loadTruckLocks();
     final existing = locks[key];
     if (existing != null && existing != firm) {
       return false;
@@ -188,7 +188,7 @@ class BmtLocalStore {
 
   static Future<void> releaseTruckLock(String truckNo) async {
     final key = truckNo.trim().toUpperCase();
-    final locks = await BmtLocalStore.loadTruckLocks();
+    final locks = await loadTruckLocks();
     locks.remove(key);
     await saveTruckLocks(locks);
   }
