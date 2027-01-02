@@ -117,6 +117,11 @@ class BmtStore extends ChangeNotifier {
   String lang = 'hi';
   double commissionPct = 8;
   double baseRatePerKm = 35;
+
+  // Future toggle for Transporter Direct Fleet (0% by default)
+  bool directFleetCommissionEnabled = false;
+  double directFleetCommissionPct = 0;
+
   Map<String, String> truckLocks = <String, String>{};
 
   final List<String> materials36 = const [
@@ -177,6 +182,9 @@ class BmtStore extends ChangeNotifier {
     ),
   ];
 
+  double get effectiveDirectFleetCommissionPct =>
+      directFleetCommissionEnabled ? directFleetCommissionPct : 0.0;
+
   Future<void> initFirebaseAndSync() async {
     try {
       truckLocks = await BmtLocalStore.loadTruckLocks();
@@ -198,6 +206,11 @@ class BmtStore extends ChangeNotifier {
             (data['commissionPct'] as num?)?.toDouble() ?? commissionPct;
         baseRatePerKm =
             (data['baseRatePerKm'] as num?)?.toDouble() ?? baseRatePerKm;
+        directFleetCommissionEnabled =
+            data['directFleetCommissionEnabled'] == true;
+        directFleetCommissionPct =
+            (data['directFleetCommissionPct'] as num?)?.toDouble() ??
+                directFleetCommissionPct;
         notifyListeners();
       });
 
@@ -223,7 +236,9 @@ class BmtStore extends ChangeNotifier {
 
   int calcFare(double km, double weightTon, {bool isDirectFleet = false}) {
     final base = km * baseRatePerKm + weightTon * 180;
-    final comm = isDirectFleet ? 0.0 : base * (commissionPct / 100);
+    final ratePct =
+        isDirectFleet ? effectiveDirectFleetCommissionPct : commissionPct;
+    final comm = base * (ratePct / 100);
     return (base + comm).round();
   }
 
@@ -253,7 +268,9 @@ class BmtStore extends ChangeNotifier {
     final id = 'BMT-${600 + DateTime.now().millisecondsSinceEpoch % 9000}';
     final otp = '${1000 + (DateTime.now().millisecondsSinceEpoch % 8999)}';
     final fare = calcFare(distanceKm, weightTon, isDirectFleet: isDirectFleet);
-    final comm = isDirectFleet ? 0 : (fare * (commissionPct / 100)).round();
+    final ratePct =
+        isDirectFleet ? effectiveDirectFleetCommissionPct : commissionPct;
+    final comm = (fare * (ratePct / 100)).round();
 
     final rec = BmtLoadRecord(
       id: id,
@@ -270,7 +287,9 @@ class BmtStore extends ChangeNotifier {
       commissionInr: comm,
       otp: otp,
       status: isDirectFleet
-          ? 'Direct Fleet (₹0 Comm.)'
+          ? (directFleetCommissionEnabled
+              ? 'Direct Fleet (${effectiveDirectFleetCommissionPct.toStringAsFixed(1)}% Comm.)'
+              : 'Direct Fleet (₹0 Comm.)')
           : (isHeavy ? 'Pending Bilty Approval' : 'Assigned to Driver'),
     );
     loads.insert(0, rec);
@@ -313,15 +332,25 @@ class BmtStore extends ChangeNotifier {
   Future<void> updateRules({
     required double comm,
     required double rate,
+    bool? directFleetEnabled,
+    double? directFleetPct,
   }) async {
     commissionPct = comm;
     baseRatePerKm = rate;
+    if (directFleetEnabled != null) {
+      directFleetCommissionEnabled = directFleetEnabled;
+    }
+    if (directFleetPct != null) {
+      directFleetCommissionPct = directFleetPct;
+    }
     notifyListeners();
 
     if (_db != null) {
       await _db!.collection('config').doc('app_rules').set({
         'commissionPct': comm,
         'baseRatePerKm': rate,
+        'directFleetCommissionEnabled': directFleetCommissionEnabled,
+        'directFleetCommissionPct': directFleetCommissionPct,
         'updatedAt': fs.FieldValue.serverTimestamp(),
       }, fs.SetOptions(merge: true));
     }
@@ -379,6 +408,7 @@ class _BmtRoleShellState extends State<BmtRoleShell> {
   final _km = TextEditingController(text: '120');
   final _comm = TextEditingController(text: '8');
   final _rate = TextEditingController(text: '35');
+  final _directPct = TextEditingController(text: '0');
 
   String _vehicle = '17ft Truck (Heavy)';
   String _material = 'TMT Sariya';
@@ -399,6 +429,7 @@ class _BmtRoleShellState extends State<BmtRoleShell> {
     _km.dispose();
     _comm.dispose();
     _rate.dispose();
+    _directPct.dispose();
     super.dispose();
   }
 
@@ -586,9 +617,11 @@ class _BmtRoleShellState extends State<BmtRoleShell> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Text(
-                        'Transporter Direct Fleet Booking (₹0 Commission)',
-                        style: TextStyle(
+                      Text(
+                        store.directFleetCommissionEnabled
+                            ? 'Transporter Direct Fleet Booking (${store.directFleetCommissionPct.toStringAsFixed(1)}% Comm.)'
+                            : 'Transporter Direct Fleet Booking (₹0 Commission)',
+                        style: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
                         ),
@@ -596,7 +629,7 @@ class _BmtRoleShellState extends State<BmtRoleShell> {
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
                         value: _directFleetMode,
-                        title: const Text('Phone / Offline Client Load (0% Comm.)'),
+                        title: const Text('Phone / Offline Client Load'),
                         onChanged: (v) => setState(() => _directFleetMode = v),
                       ),
                       TextField(
@@ -667,7 +700,7 @@ class _BmtRoleShellState extends State<BmtRoleShell> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       const Text(
-                        'Admin Master Control (Commission Only)',
+                        'Admin Master Control (Commission & Direct Fleet)',
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w800,
@@ -699,11 +732,37 @@ class _BmtRoleShellState extends State<BmtRoleShell> {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 8),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        value: store.directFleetCommissionEnabled,
+                        title: const Text('Enable Direct Fleet Commission'),
+                        subtitle: const Text('OFF = 0% (₹0 कमीशन)'),
+                        onChanged: (v) => store.updateRules(
+                          comm: double.tryParse(_comm.text) ?? store.commissionPct,
+                          rate: double.tryParse(_rate.text) ?? store.baseRatePerKm,
+                          directFleetEnabled: v,
+                          directFleetPct: double.tryParse(_directPct.text) ??
+                              store.directFleetCommissionPct,
+                        ),
+                      ),
+                      if (store.directFleetCommissionEnabled) ...[
+                        TextField(
+                          controller: _directPct,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            labelText: 'Direct Fleet Comm % (Future)',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                      ],
                       FilledButton(
                         onPressed: () => store.updateRules(
                           comm: double.tryParse(_comm.text) ?? 8,
                           rate: double.tryParse(_rate.text) ?? 35,
+                          directFleetEnabled: store.directFleetCommissionEnabled,
+                          directFleetPct: double.tryParse(_directPct.text) ?? 0,
                         ),
                         style: FilledButton.styleFrom(
                           backgroundColor: BmtBrandTheme.sky,
