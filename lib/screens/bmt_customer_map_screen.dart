@@ -602,4 +602,296 @@ class _BmtCustomerMapScreenState extends State<BmtCustomerMapScreen>
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
-                
+                                    color: _ink,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 12.5,
+                                  ),
+                                ),
+                              ),
+                              const Icon(
+                                Icons.add_circle_rounded,
+                                color: _purple,
+                                size: 20,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    InkWell(
+                      onTap: () => setState(() => _isHindi = !_isHindi),
+                      borderRadius: BorderRadius.circular(14),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 7,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _purpleSoft,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: const Color(0xFFD8B4FE)),
+                        ),
+                        child: Text(
+                          _isHindi ? 'हि / EN' : 'EN / हि',
+                          style: const TextStyle(
+                            color: _purple,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          DraggableScrollableSheet(
+            controller: _sheetCtrl,
+            initialChildSize: 0.40,
+            minChildSize: 0.22,
+            maxChildSize: 0.84,
+            builder: (context, scrollController) {
+              return Container(
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+                  boxShadow: [
+                    BoxShadow(color: Colors.black26, blurRadius: 16),
+                  ],
+                ),
+                child: ListView(
+                  controller: scrollController,
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 44,
+                        height: 5,
+                        margin: const EdgeInsets.only(bottom: 10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFD1D5DB),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      ),
+                    ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          _isHindi
+                              ? 'वाहन चुनें (Max ${spec.maxTons.toStringAsFixed(0)}T)'
+                              : 'Select Vehicle (Max ${spec.maxTons.toStringAsFixed(0)}T)',
+                          style: const TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w900,
+                            color: _ink,
+                          ),
+                        ),
+                        Text(
+                          '₹$_estimatedFare',
+                          style: const TextStyle(
+                            fontSize: 19,
+                            fontWeight: FontWeight.w900,
+                            color: _purple,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      height: 98,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: _vehicles.length,
+                        separatorBuilder: (_, __) => const SizedBox(width: 10),
+                        itemBuilder: (_, i) {
+                          final v = _vehicles[i];
+                          final active = i == _selectedVehicleIndex;
+                          return InkWell(
+                            onTap: () => _onVehicleTapped(i),
+                            borderRadius: BorderRadius.circular(14),
+                            child: Container(
+                              width: 138,
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: active ? _purpleSoft : Colors.white,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: active
+                                      ? _purple
+                                      : const Color(0xFFE5E7EB),
+                                  width: active ? 2 : 1,
+                                ),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      const Icon(
+                                        Icons.local_shipping_rounded,
+                                        color: _purple,
+                                        size: 20,
+                                      ),
+                                      Text(
+                                        v.capacityLabel,
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: Color(0xFF4B5563),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  Text(
+                                    v.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                  Text(
+                                    v.isHeavy ? 'Heavy Fleet' : 'Light Driver',
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: Color(0xFF6B7280),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: _cityPresets
+                          .map(
+                            (city) => ActionChip(
+                              label: Text(city),
+                              onPressed: () => setState(() => _drop = city),
+                            ),
+                          )
+                          .toList(),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () => _onVehicleTapped(
+                              _selectedVehicleIndex,
+                            ),
+                            icon: const Icon(Icons.rv_hookup_rounded, size: 18),
+                            label: Text(_selectedBody),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: _openMaterialPopup,
+                            icon: const Icon(Icons.inventory_2_rounded, size: 18),
+                            label: Text(
+                              _selectedMaterial,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: ChoiceChip(
+                            label: const Text('Personal'),
+                            selected: !_isBusinessMode,
+                            onSelected: (_) =>
+                                setState(() => _isBusinessMode = false),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: ChoiceChip(
+                            label: const Text('Business (GST)'),
+                            selected: _isBusinessMode,
+                            onSelected: (_) async {
+                              setState(() => _isBusinessMode = true);
+                              if (spec.isHeavy) {
+                                await _ensureHeavyBusinessDetails();
+                              }
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (spec.isHeavy && _businessName.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: _purpleSoft,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          '$_businessName · GST: $_gstNumber · $_businessAddress',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: _purple,
+                          ),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () => _submitBooking(isLater: true),
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                            ),
+                            child: Text(_isHindi ? 'Book Later' : 'Book Later'),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          flex: 2,
+                          child: FilledButton(
+                            onPressed: () => _submitBooking(isLater: false),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: _purple,
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                            ),
+                            child: Text(
+                              _isHindi
+                                  ? 'Book Now · ₹$_estimatedFare'
+                                  : 'Book Now · ₹$_estimatedFare',
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
