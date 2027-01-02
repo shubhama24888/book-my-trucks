@@ -154,21 +154,43 @@ class BmtLocalStore {
     return decoded.map((k, v) => MapEntry(k.toUpperCase(), v.toString()));
   }
 
+  static Future<void> saveTruckLocks(Map<String, String> locks) async {
+    final prefs = await SharedPreferences.getInstance();
+    final normalized = locks.map(
+      (k, v) => MapEntry(k.trim().toUpperCase(), v.trim()),
+    );
+    await prefs.setString(_truckLocksKey, jsonEncode(normalized));
+  }
+
   static Future<bool> lockTruckOnce(
     String truckNumber,
     String transporterFirm,
   ) async {
     final key = truckNumber.trim().toUpperCase();
-    if (key.isEmpty) return false;
-    final prefs = await SharedPreferences.getInstance();
+    final firm = transporterFirm.trim();
+    if (key.isEmpty || firm.isEmpty) return false;
     final locks = await loadTruckLocks();
     final existing = locks[key];
-    if (existing != null && existing != transporterFirm) {
+    if (existing != null && existing != firm) {
       return false;
     }
-    locks[key] = transporterFirm;
-    await prefs.setString(_truckLocksKey, jsonEncode(locks));
+    locks[key] = firm;
+    await saveTruckLocks(locks);
     return true;
+  }
+
+  static Future<bool> lockTruckIfAvailable({
+    required String truckNo,
+    required String transporterName,
+  }) {
+    return lockTruckOnce(truckNo, transporterName);
+  }
+
+  static Future<void> releaseTruckLock(String truckNo) async {
+    final key = truckNo.trim().toUpperCase();
+    final locks = await loadTruckLocks();
+    locks.remove(key);
+    await saveTruckLocks(locks);
   }
 
   static Future> loadDriverProfile() async {
