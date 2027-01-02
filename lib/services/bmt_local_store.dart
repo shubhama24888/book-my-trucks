@@ -221,7 +221,7 @@ class BmtLocalStore {
       'aadhaarNo': aadhaarNo,
       'dlNumber': dlNumber.toUpperCase(),
       'corridors': corridors.join('|'),
-    };
+    }
     await prefs.setString(_driverProfileKey, jsonEncode(payload));
   }
 }
