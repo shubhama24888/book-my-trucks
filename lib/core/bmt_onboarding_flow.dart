@@ -339,7 +339,8 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
           if (!mounted) return;
           setState(() {
             _sendingOtp = false;
-            _otpError = 'OTP error: [${e.code}] ${e.message ?? "Verification failed"}';
+            _otpError =
+                'OTP error: [${e.code}] ${e.message ?? "Verification failed"}';
           });
         },
         codeSent: (String verificationId, int? resendToken) {
@@ -459,7 +460,7 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
   }
 
   Future<void> _openGooglePermissionPopup({String? previousError}) async {
-    if (!mounted) return;
+    if (!mounted || _googlePopupOpen) return;
     _googlePopupOpen = true;
 
     bool signing = false;
@@ -514,10 +515,13 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
                 }
 
                 final name = (account.displayName ?? '').trim();
-                final email = (account.email).trim();
+                final email = account.email.trim();
                 final phone = _normalizeDigits(_phoneCtrl.text);
 
-                await BmtOnboardingPrefs.saveGoogleProfile(name: name, email: email);
+                await BmtOnboardingPrefs.saveGoogleProfile(
+                  name: name,
+                  email: email,
+                );
                 final label = phone.isNotEmpty
                     ? '${widget.effectiveLabel} · ${name.isNotEmpty ? name : email} (+91 $phone)'
                     : '${widget.effectiveLabel} · ${name.isNotEmpty ? name : email}';
@@ -534,7 +538,9 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
 
             return AlertDialog(
               backgroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+              ),
               title: Row(
                 children: [
                   const Icon(Icons.verified_user_rounded, color: _plum),
@@ -559,7 +565,10 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
                     _isHindi
                         ? 'मोबाइल नंबर वेरिफाई हो गया है। प्रोफ़ाइल सिंक करने के लिए Google अकाउंट एक्सेस की अनुमति दें।'
                         : 'Mobile number verified. Allow Google account access to sync your profile.',
-                    style: const TextStyle(color: Color(0xFF374151), fontSize: 14),
+                    style: const TextStyle(
+                      color: Color(0xFF374151),
+                      fontSize: 14,
+                    ),
                   ),
                   if (popupError != null) ...[
                     const SizedBox(height: 10),
@@ -581,7 +590,9 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
                     final label = phone.isNotEmpty
                         ? '${widget.effectiveLabel} · +91 $phone'
                         : widget.effectiveLabel;
-                    unawaited(_goToDashboard(dialogCtx: dialogCtx, label: label));
+                    unawaited(
+                      _goToDashboard(dialogCtx: dialogCtx, label: label),
+                    );
                   },
                   child: Text(
                     _isHindi ? 'बाद में' : 'Later',
@@ -640,300 +651,225 @@ class _BmtEntryGateState extends State<BmtEntryGate> {
               'my',
               style: TextStyle(
                 color: Colors.white,
-                fontSize: size * 0.44,
-                fontStyle: FontStyle.italic,
+                fontWeight: FontWeight.w900,
+                fontSize: size * 0.42,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSplashView() {
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(24),
+                child: Image.asset(
+                  'assets/images/bmt_logo.png',
+                  width: 156,
+                  height: 156,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => _buildMyLogoBadge(size: 112),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                widget.effectiveLabel,
+                style: const TextStyle(
+                  color: _plum,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPhoneOtpView() {
+    return Scaffold(
+      backgroundColor: Colors.white,
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        elevation: 0,
+        leading: Padding(
+          padding: const EdgeInsets.all(10),
+          child: _buildMyLogoBadge(size: 32),
+        ),
+        title: Text(
+          widget.effectiveLabel,
+          style: const TextStyle(
+            color: _plum,
+            fontWeight: FontWeight.w800,
+            fontSize: 17,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: _toggleLanguage,
+            child: Text(
+              _isHindi ? 'EN' : 'हिंदी',
+              style: const TextStyle(
+                color: _plum,
                 fontWeight: FontWeight.w800,
               ),
             ),
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildHeaderBrandLogo() {
-    return Image.asset(
-      'assets/images/bmt_logo.png',
-      height: 40,
-      fit: BoxFit.contain,
-      errorBuilder: (_, __, ___) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Text(
-            'Book',
-            style: TextStyle(
-              color: _plum,
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(width: 4),
-          _buildMyLogoBadge(size: 26),
-          const SizedBox(width: 4),
-          const Text(
-            'Trucks',
-            style: TextStyle(
-              color: _plum,
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
         ],
       ),
-    );
-  }
-
-  Widget _buildLanguageSwitch() {
-    return InkWell(
-      onTap: _toggleLanguage,
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: const Color(0xFFF6EFF7),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: const Color(0xFFD7C4D9)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'EN',
-              style: TextStyle(
-                color: !_isHindi ? _plum : const Color(0xFF7B6B7D),
-                fontWeight: !_isHindi ? FontWeight.w900 : FontWeight.w600,
-                fontSize: 12.5,
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          Text(
+            _isHindi ? 'मोबाइल OTP सत्यापन' : 'Mobile OTP Verification',
+            style: const TextStyle(
+              color: _plum,
+              fontSize: 22,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            _isHindi
+                ? 'एक बार सत्यापन के बाद यह स्क्रीन दोबारा नहीं आएगी।'
+                : 'One-time verification for your account.',
+            style: const TextStyle(color: Color(0xFF4B5563), fontSize: 13.5),
+          ),
+          const SizedBox(height: 18),
+          TextField(
+            controller: _phoneCtrl,
+            keyboardType: TextInputType.phone,
+            maxLength: 10,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              prefixText: '+91 ',
+              counterText: '',
+              labelText: _isHindi ? '10 अंकों का मोबाइल नंबर' : '10-digit mobile number',
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
               ),
             ),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 4),
-              child: Text(
-                '/',
-                style: TextStyle(color: Color(0xFF9CA3AF), fontSize: 12),
+          ),
+          const SizedBox(height: 12),
+          FilledButton(
+            onPressed: (_sendingOtp || !_isTenDigits)
+                ? null
+                : () => _sendOtp(isResend: false),
+            style: FilledButton.styleFrom(
+              backgroundColor: _plum,
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(vertical: 14),
+            ),
+            child: _sendingOtp
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : Text(_isHindi ? 'OTP भेजें' : 'Send OTP'),
+          ),
+          if (_otpSent) ...[
+            const SizedBox(height: 16),
+            TextField(
+              controller: _otpCtrl,
+              keyboardType: TextInputType.number,
+              maxLength: 6,
+              decoration: InputDecoration(
+                counterText: '',
+                labelText: _isHindi ? 'OTP दर्ज करें' : 'Enter OTP',
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
               ),
             ),
-            Text(
-              'हि',
-              style: TextStyle(
-                color: _isHindi ? _plum : const Color(0xFF7B6B7D),
-                fontWeight: _isHindi ? FontWeight.w900 : FontWeight.w600,
-                fontSize: 12.5,
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton(
+                    onPressed: _verifyingOtp ? null : _verifyOtp,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: widget.effectiveAccent,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                    child: _verifyingOtp
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : Text(_isHindi ? 'OTP सत्यापित करें' : 'Verify OTP'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                TextButton(
+                  onPressed: _sendingOtp ? null : () => _sendOtp(isResend: true),
+                  child: Text(_isHindi ? 'दोबारा भेजें' : 'Resend'),
+                ),
+              ],
+            ),
+          ],
+          if (_phoneVerified) ...[
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: () => _openGooglePermissionPopup(),
+              icon: const Icon(Icons.verified_user_rounded),
+              label: Text(
+                _isHindi ? 'Google परमिशन खोलें' : 'Open Google Permission',
               ),
             ),
           ],
-        ),
+          if (_otpInfo != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              _otpInfo!,
+              style: const TextStyle(
+                color: Color(0xFF15803D),
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+          if (_otpError != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              _otpError!,
+              style: const TextStyle(
+                color: Color(0xFFC62828),
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    _applyWhiteSystemBars();
-    final accent = widget.effectiveAccent == const Color(0xFF4A154B)
-        ? _plum
-        : widget.effectiveAccent;
-
-    if (_stage == _GateStage.splash) {
-      return Scaffold(
-        backgroundColor: Colors.white,
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 28),
-            child: Image.asset(
-              'assets/images/bmt_logo.png',
-              fit: BoxFit.contain,
-              errorBuilder: (_, __, ___) => _buildHeaderBrandLogo(),
-            ),
-          ),
-        ),
-      );
+    switch (_stage) {
+      case _GateStage.splash:
+        return _buildSplashView();
+      case _GateStage.phoneOtp:
+        return _buildPhoneOtpView();
+      case _GateStage.done:
+        return _buildDashboardTarget(_profileLabel);
     }
-
-    if (_stage == _GateStage.done) {
-      return _buildDashboardTarget(_profileLabel);
-    }
-
-    return Scaffold(
-      backgroundColor: Colors.white,
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  _buildHeaderBrandLogo(),
-                  _buildLanguageSwitch(),
-                ],
-              ),
-              const SizedBox(height: 28),
-              Text(
-                _isHindi ? 'मोबाइल नंबर दर्ज करें' : 'Enter Mobile Number',
-                style: const TextStyle(
-                  color: Color(0xFF14171A),
-                  fontSize: 24,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: _phoneCtrl,
-                keyboardType: TextInputType.phone,
-                maxLength: 10,
-                inputFormatters: [
-                  FilteringTextInputFormatter.digitsOnly,
-                  LengthLimitingTextInputFormatter(10),
-                ],
-                onChanged: (val) {
-                  final clamped = _normalizeDigits(val);
-                  if (clamped != val) {
-                    _phoneCtrl.value = TextEditingValue(
-                      text: clamped,
-                      selection: TextSelection.collapsed(offset: clamped.length),
-                    );
-                  }
-                  setState(() {
-                    _otpError = null;
-                    _otpInfo = null;
-                    _otpSent = false;
-                    _verificationId = null;
-                  });
-                },
-                decoration: InputDecoration(
-                  prefixText: '+91 ',
-                  hintText: _isHindi ? '10 अंकों का मोबाइल नंबर' : '10-digit mobile number',
-                  counterText: '${_normalizeDigits(_phoneCtrl.text).length}/10',
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide: const BorderSide(color: Color(0xFF6B7280)),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide: BorderSide(color: accent, width: 2),
-                  ),
-                ),
-              ),
-              if (_otpInfo != null) ...[
-                const SizedBox(height: 6),
-                Text(
-                  _otpInfo!,
-                  style: const TextStyle(
-                    color: Color(0xFF1B5E20),
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-              if (_otpError != null) ...[
-                const SizedBox(height: 6),
-                Text(
-                  _otpError!,
-                  style: const TextStyle(
-                    color: Color(0xFFC62828),
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-              const SizedBox(height: 14),
-              if (!_otpSent && _isTenDigits)
-                SizedBox(
-                  height: 52,
-                  child: ElevatedButton(
-                    onPressed: _sendingOtp ? null : () => _sendOtp(isResend: false),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: _plum,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(28),
-                      ),
-                    ),
-                    child: _sendingOtp
-                        ? const SizedBox(
-                            width: 22,
-                            height: 22,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.4,
-                              color: Colors.white,
-                            ),
-                          )
-                        : Text(
-                            _isHindi ? 'ओटीपी भेजें' : 'SEND OTP',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 0.6,
-                            ),
-                          ),
-                  ),
-                )
-              else if (_otpSent) ...[
-                TextField(
-                  controller: _otpCtrl,
-                  keyboardType: TextInputType.number,
-                  maxLength: 6,
-                  inputFormatters: [
-                    FilteringTextInputFormatter.digitsOnly,
-                    LengthLimitingTextInputFormatter(6),
-                  ],
-                  decoration: InputDecoration(
-                    hintText: _isHindi ? '6 अंकों का OTP दर्ज करें' : 'Enter 6-digit OTP',
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                SizedBox(
-                  height: 52,
-                  child: ElevatedButton(
-                    onPressed: _verifyingOtp ? null : _verifyOtp,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: _plum,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(28),
-                      ),
-                    ),
-                    child: _verifyingOtp
-                        ? const SizedBox(
-                            width: 22,
-                            height: 22,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.4,
-                              color: Colors.white,
-                            ),
-                          )
-                        : Text(
-                            _isHindi ? 'ओटीपी सत्यापित करें' : 'VERIFY OTP',
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                  ),
-                ),
-                TextButton(
-                  onPressed: _sendingOtp ? null : () => _sendOtp(isResend: true),
-                  child: Text(
-                    _isHindi ? 'ओटीपी दोबारा भेजें' : 'Resend OTP',
-                    style: const TextStyle(color: _plum, fontWeight: FontWeight.w700),
-                  ),
-                ),
-              ],
-              if (_phoneVerified) ...[
-                const SizedBox(height: 8),
-                TextButton.icon(
-                  onPressed: () => _openGooglePermissionPopup(),
-                  icon: const Icon(Icons.verified_user_rounded, color: _plum),
-                  label: Text(
-                    _isHindi ? 'Google परमिशन पॉप-अप खोलें' : 'Open Google Permission Popup',
-                    style: const TextStyle(color: _plum, fontWeight: FontWeight.w700),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
   }
 }
